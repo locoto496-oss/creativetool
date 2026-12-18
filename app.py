@@ -1,4 +1,5 @@
 """Doc Studio — FastAPI backend for creative, lander, video and ad-ops tools."""
+import asyncio
 import io
 import math
 import os
@@ -662,7 +663,8 @@ async def remove_background(file: UploadFile = File(...)):
                 data=data,
                 headers=hf_headers({"Content-Type": ctype}),
                 method="POST")
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            resp = await asyncio.to_thread(urllib.request.urlopen, req, timeout=90)
+            with resp:
                 out = resp.read()
             if not out or out[:4] not in (b"\x89PNG", b"\xff\xd8\xff", b"RIFF"):
                 raise ValueError("non-image response")
@@ -702,8 +704,9 @@ async def caption_image(file: UploadFile = File(...)):
     """Image captioning via BLIP (HF free tier) — useful for auto-filling ad copy."""
     data = await file.read()
     try:
-        result = hf_post(HF_CAPTION_MODEL, data,
-                         ctype=file.content_type or "image/png", timeout=90)
+        result = await asyncio.to_thread(
+            hf_post, HF_CAPTION_MODEL, data,
+            ctype=file.content_type or "image/png", timeout=90)
         if isinstance(result, list) and result:
             return {"caption": result[0].get("generated_text", "")}
         return {"caption": ""}
@@ -719,7 +722,8 @@ async def score_headlines(headlines: str = Form(...)):
     if not lines:
         raise HTTPException(400, "No headlines provided")
     try:
-        result = hf_post(HF_SENTIMENT_MODEL, {"inputs": lines}, timeout=90)
+        result = await asyncio.to_thread(
+            hf_post, HF_SENTIMENT_MODEL, {"inputs": lines}, timeout=90)
         # result is list of lists of {label, score}
         scores = []
         for item in result:
@@ -776,7 +780,8 @@ async def generate_copy(
                 headers={"Content-Type": "application/json",
                          "Authorization": f"Bearer {api_key}"},
                 method="POST")
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            resp = await asyncio.to_thread(urllib.request.urlopen, req, timeout=30)
+            with resp:
                 body = json.loads(resp.read())
             text = body["choices"][0]["message"]["content"]
             parsed = json.loads(text[text.index("["):text.rindex("]") + 1])
@@ -805,7 +810,8 @@ async def generate_copy(
     sentiments = [None] * len(headlines)
     if os.environ.get("HF_TOKEN") and headlines:
         try:
-            result = hf_post(HF_SENTIMENT_MODEL, {"inputs": headlines}, timeout=60)
+            result = await asyncio.to_thread(
+                hf_post, HF_SENTIMENT_MODEL, {"inputs": headlines}, timeout=60)
             for i, item in enumerate(result):
                 if isinstance(item, list) and item:
                     best = max(item, key=lambda x: x.get("score", 0))
@@ -1237,7 +1243,7 @@ def _video_file_response(path: str, out_name: str) -> FileResponse:
 async def video_info(file: UploadFile = File(...)):
     path = await _save_upload(file, ".mp4")
     try:
-        meta = _probe_video(path)
+        meta = await asyncio.to_thread(_probe_video, path)
     finally:
         os.unlink(path)
     meta["aspect"] = round(meta["width"] / meta["height"], 3) if meta["height"] else 0
@@ -1252,7 +1258,7 @@ async def video_thumbnail(
     src = await _save_upload(file, ".mp4")
     out = src + ".jpg"
     try:
-        proc = _run_ffmpeg(["-ss", str(time_sec), "-i", src,
+        proc = await asyncio.to_thread(_run_ffmpeg, ["-ss", str(time_sec), "-i", src,
                             "-frames:v", "1", "-q:v", "3", out])
         if proc.returncode != 0 or not os.path.exists(out):
             raise HTTPException(500, "Could not extract frame: " + proc.stderr.decode()[-300:])
@@ -1283,7 +1289,7 @@ async def video_resize(
         vf = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
               f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black")
     try:
-        proc = _run_ffmpeg(["-i", src, "-vf", vf, "-c:v", "libx264", "-preset", "fast",
+        proc = await asyncio.to_thread(_run_ffmpeg, ["-i", src, "-vf", vf, "-c:v", "libx264", "-preset", "fast",
                             "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac",
                             "-movflags", "+faststart", out], timeout=600)
         if proc.returncode != 0 or not os.path.exists(out):
@@ -1312,7 +1318,7 @@ async def video_compress(
         args += ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
                  "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
                  "-movflags", "+faststart", out]
-        proc = _run_ffmpeg(args, timeout=600)
+        proc = await asyncio.to_thread(_run_ffmpeg, args, timeout=600)
         if proc.returncode != 0 or not os.path.exists(out):
             raise HTTPException(500, "Compress failed: " + proc.stderr.decode()[-300:])
         return _video_file_response(_persist_temp(out), "compressed")
@@ -1357,7 +1363,7 @@ async def video_slideshow(
         vf = "fade=t=in:st=0:d=0.5,fade=t=out:st=0:d=0.5" if transition == "fade" else "null"
         vf_chain = ("format=yuv420p" if vf == "null"
                     else f"{vf},format=yuv420p")
-        proc = _run_ffmpeg(["-f", "concat", "-safe", "0", "-i", listfile,
+        proc = await asyncio.to_thread(_run_ffmpeg, ["-f", "concat", "-safe", "0", "-i", listfile,
                             "-vf", vf_chain, "-c:v", "libx264", "-preset", "fast",
                             "-pix_fmt", "yuv420p", "-r", "30",
                             "-movflags", "+faststart", out], timeout=600)
@@ -1378,7 +1384,7 @@ async def video_validate(
     path = await _save_upload(file, ".mp4")
     file_size_mb = os.path.getsize(path) / 1e6
     try:
-        meta = _probe_video(path)
+        meta = await asyncio.to_thread(_probe_video, path)
     finally:
         os.unlink(path)
     checks = []
@@ -2046,7 +2052,7 @@ def analyze_tech_page(url: str, platform: str = "all") -> dict:
 async def tech_analyze(url: str = Form(...), platform: str = Form("all")):
     if not url.strip():
         raise HTTPException(400, "URL is required")
-    return analyze_tech_page(url.strip(), platform)
+    return await asyncio.to_thread(analyze_tech_page, url.strip(), platform)
 
 
 # ---------------- Facebook Destination Verification ----------------
@@ -2080,7 +2086,7 @@ async def fb_verify(
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
 
-    page = _fetch_page(url)
+    page = await asyncio.to_thread(_fetch_page, url)
     checks = []
 
     def check(area, name, ok, detail, policy_ref=""):
@@ -2214,7 +2220,7 @@ def _page_elements(html: str) -> dict:
                 re.findall(r"<h[12][^>]*>(.*?)</h[12]>", html, re.I | re.S)][:8]
     # CTA-ish elements: links/buttons with short text
     ctas = []
-    for m in re.findall(r"<(?:a|button)[^>]*>(.*?)</(?:a|button)>", html, re.I | re.S):
+    for m in re.findall(r"<(?:a|button)\b[^>]*>(.*?)</(?:a|button)\s*>", html, re.I | re.S):
         t = _strip_tags(m)
         if 2 < len(t) < 60:
             ctas.append(t)
@@ -2256,7 +2262,7 @@ async def funnel_check(
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
 
-    page = _fetch_page(url)
+    page = await asyncio.to_thread(_fetch_page, url)
     if not page["ok"]:
         return {"url": url, "reachable": False, "error": page["error"],
                 "score": 0, "verdict": "FAIL", "checks": []}
@@ -2596,7 +2602,8 @@ async def capi_event(
     req = urllib.request.Request(url, data=body, method="POST",
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        resp = await asyncio.to_thread(urllib.request.urlopen, req, timeout=30)
+        with resp:
             result = _json.loads(resp.read())
         return {"sent": True, "response": result}
     except urllib.error.HTTPError as e:
