@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doc Studio — All-in-One Ad Creative Studio</title>
+<meta name="description" content="Doc Studio is a free browser-based studio for making ad creatives: image editor, poster maker, video tools, lander generator, A/B testing, ad compliance validator and performance tracking.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e6e8ee; line-height: 1.6; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 20px 0; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #23262f; }
+  .logo { font-size: 18px; font-weight: 700; }
+  .logo span { color: #4f6ef7; }
+  nav a { color: #aab0c0; text-decoration: none; font-size: 14px; margin-left: 20px; }
+  nav a:hover { color: #fff; }
+  .cta { background: #4f6ef7; color: #fff; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block; }
+  .hero { text-align: center; padding: 80px 0 50px; }
+  .hero .kicker { display: inline-block; font-size: 13px; color: #8fa4ff; background: #1a2038; padding: 6px 14px; border-radius: 20px; margin-bottom: 20px; }
+  .hero h1 { font-size: 40px; font-weight: 800; line-height: 1.2; max-width: 720px; margin: 0 auto 18px; }
+  .hero h1 em { color: #4f6ef7; font-style: normal; }
+  .hero p { color: #aab0c0; font-size: 18px; max-width: 620px; margin: 0 auto 32px; }
+  .hero .cta { font-size: 16px; padding: 14px 32px; }
+  .fine { font-size: 13px; color: #6b7080; margin-top: 20px; }
+  section.block { padding: 50px 0; border-top: 1px solid #23262f; }
+  section.block h2 { font-size: 26px; margin-bottom: 8px; }
+  section.block .sub { color: #8b90a0; margin-bottom: 24px; }
+  .who { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 14px; }
+  .who div { background: #171a23; border: 1px solid #262a36; border-radius: 10px; padding: 16px; font-size: 14px; color: #cdd2e0; }
+  .group { margin-bottom: 22px; }
+  .group h3 { font-size: 16px; color: #fff; margin-bottom: 6px; }
+  .group p { color: #aab0c0; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: #171a23; border: 1px solid #262a36; border-radius: 12px; padding: 18px; }
+  .card h4 { font-size: 15px; margin-bottom: 6px; }
+  .card p { color: #8b90a0; font-size: 13px; }
+  .steps { counter-reset: step; padding: 0; list-style: none; }
+  .steps li { counter-increment: step; position: relative; padding: 12px 0 12px 44px; border-bottom: 1px solid #1c1f2a; }
+  .steps li::before { content: counter(step); position: absolute; left: 0; top: 12px; width: 28px; height: 28px; background: #4f6ef7; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; }
+  .faq details { background: #171a23; border: 1px solid #262a36; border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; }
+  .faq summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+  .faq p { color: #aab0c0; font-size: 14px; margin-top: 8px; }
+  .final { text-align: center; padding: 60px 0; }
+  .final h2 { font-size: 30px; margin-bottom: 12px; }
+  footer { border-top: 1px solid #23262f; padding: 30px 0; color: #6b7080; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Doc<span>Studio</span></div>
+    <nav>
+      <a href="#what">What it is</a>
+      <a href="#who">Who it's for</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a class="cta" href="/app.html">Launch App</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div class="kicker">Free · No signup · Runs in your browser</div>
+    <h1>The creative studio for people who <em>run paid ads</em></h1>
+    <p>Doc Studio makes ad images, videos, thumbnails, landing pages and ad copy — then checks them against platform policies, A/B tests your landers, and tracks which creatives actually convert. One tool instead of five subscriptions.</p>
+    <a class="cta" href="/app.html">Open Doc Studio — free</a>
+    <p class="fine">Everything runs on this server. Your files and data stay yours.</p>
+  </div>
+
+  <section class="block" id="what">
+    <h2>What is Doc Studio?</h2>
+    <p class="sub">A self-hosted web app that covers the full ad creative workflow:</p>
+    <div class="grid">
+      <div class="group"><h3>1 · Make creatives</h3><p>Resize and edit images, generate posters and banners for every ad size, extract thumbnails from video, turn image sets into MP4 slideshows, remove backgrounds with AI.</p></div>
+      <div class="group"><h3>2 · Build landers</h3><p>Generate fast, self-contained landing pages with trust elements (privacy, terms, about) — the stuff reviewers actually check.</p></div>
+      <div class="group"><h3>3 · Validate before spending</h3><p>Check ad copy, image specs and landing pages against Meta, TikTok, Google and native network policies — plus a technical scan for SSL, redirects, load speed and thin content.</p></div>
+      <div class="group"><h3>4 · Test &amp; track</h3><p>A/B test lander headlines with statistical significance, shorten links with OG previews, fire postbacks, log spend per creative, and get warned when a creative is fatiguing.</p></div>
+      <div class="group"><h3>5 · Manage accounts</h3><p>Warm-up tracker for new ad accounts — checklist, spend caps and phase guidance so you don't burn fresh accounts.</p></div>
+      <div class="group"><h3>6 · AI assist</h3><p>Headline generation, image captioning and sentiment scoring via free Hugging Face models (optional token).</p></div>
+    </div>
+  </section>
+
+  <section class="block" id="who">
+    <h2>Who it's for</h2>
+    <p class="sub">If you buy traffic or make content for a living:</p>
+    <div class="who">
+      <div><b>Media buyers</b> — need many creative variants fast, compliant landers, and fatigue detection</div>
+      <div><b>Affiliates</b> — spy-free creative production, lander A/B tests, postback tracking</div>
+      <div><b>Agencies</b> — brand-kit colors reused across client batches, per-client landers</div>
+      <div><b>Creators / SMBs</b> — posters, thumbnails and social assets without design software</div>
+    </div>
+  </section>
+
+  <section class="block" id="features">
+    <h2>Everything in one place</h2>
+    <p class="sub">Seven tools, zero subscriptions:</p>
+    <div class="grid">
+      <div class="card"><h4>Image Editor</h4><p>Resize, crop, convert, compress — plus AI background removal.</p></div>
+      <div class="card"><h4>Poster / Banner Maker</h4><p>8 platform presets, gradients, photos, custom sizes.</p></div>
+      <div class="card"><h4>Thumbnail / OG Generator</h4><p>YouTube, Open Graph, Twitter cards with smart AI cropping.</p></div>
+      <div class="card"><h4>Video Tools</h4><p>Probe, thumbnail, resize, compress, validate — and image-to-MP4 slideshows.</p></div>
+      <div class="card"><h4>Lander Generator</h4><p>5 templates, trust elements, single-file HTML you can host anywhere.</p></div>
+      <div class="card"><h4>A/B Testing</h4><p>Headline split tests with tracked conversions and significance scoring.</p></div>
+      <div class="card"><h4>Ad Validator</h4><p>Copy policy check, creative spec check, page tech scan, HTML sanitizer.</p></div>
+      <div class="card"><h4>Performance &amp; Links</h4><p>Creative log with CTR/CPC/CPA, fatigue detection, short links, postbacks, account warm-up.</p></div>
+      <div class="card"><h4>Color Tools</h4><p>Palette extraction, harmony schemes, WCAG contrast.</p></div>
+      <div class="card"><h4>AI Copy</h4><p>Headlines with sentiment scores — feeds straight into the batch generator.</p></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>How it works</h2>
+    <ul class="steps">
+      <li><strong>Make the creative</strong> — poster, thumbnail, video or slideshow in the size your platform needs.</li>
+      <li><strong>Build the lander</strong> — generate a compliant page with trust elements, or scan your existing one.</li>
+      <li><strong>Validate everything</strong> — copy, specs and page tech all checked before you spend a cent.</li>
+      <li><strong>Launch &amp; learn</strong> — A/B test landers, log results, get fatigue warnings, scale what works.</li>
+    </ul>
+  </section>
+
+  <section class="block faq" id="faq">
+    <h2>FAQ</h2>
+    <details><summary>Is Doc Studio really free?</summary><p>Yes — it's a self-hosted app with no subscription, no seat limits, no watermarks, and no traffic metering.</p></details>
+    <details><summary>Do I need to sign up or install anything?</summary><p>No. Open the app URL in a browser. Python runs on the server; you only need a modern browser.</p></details>
+    <details><summary>Where does my data go?</summary><p>Images and metrics stay on this server. Optional AI features send your inputs to Hugging Face's inference API only to produce the result you requested.</p></details>
+    <details><summary>Will my ads get approved?</summary><p>The validator catches the most common rejection causes (prohibited terms, bad specs, thin pages), but approval is always the platform's decision — especially for restricted verticals like gambling or crypto, which require authorization regardless of tooling.</p></details>
+    <details><summary>Can I use the generated landers on my own domain?</summary><p>Yes — every lander downloads as one self-contained HTML file. Host it anywhere: Netlify Drop, GitHub Pages, your VPS.</p></details>
+  </section>
+
+  <div class="final">
+    <h2>Stop juggling five tools.</h2>
+    <p class="sub" style="margin:0 auto 24px;max-width:480px">Make the creative, build the lander, validate it, test it, track it — all in Doc Studio.</p>
+    <a class="cta" href="/app.html">Launch Doc Studio</a>
+  </div>
+
+  <footer>
+    <p>Doc Studio — the creative studio for people who run paid ads.</p>
+  </footer>
+</div>
+</body>
+</html>

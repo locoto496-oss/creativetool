@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+uploads/
+*.db
+.env
+.git/
+.venv/
+node_modules/
+*.png
+*.jpg
+*.mp4
+*.zip
+!static/

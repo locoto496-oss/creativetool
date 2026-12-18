@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pillow
+numpy
+colorthief
+python-multipart
+scikit-image
+scipy
+imageio-ffmpeg

@@ -1,0 +1,1870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doc Studio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e6e8ee; min-height: 100vh; }
+  header { padding: 20px 32px; border-bottom: 1px solid #23262f; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 20px; font-weight: 600; }
+  header span { color: #8b90a0; font-size: 13px; }
+  nav { display: flex; gap: 6px; padding: 14px 32px; flex-wrap: wrap; border-bottom: 1px solid #23262f; }
+  nav button { background: #1a1d27; color: #aab0c0; border: 1px solid #2a2e3b; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  nav button.active { background: #4f6ef7; color: #fff; border-color: #4f6ef7; }
+  main { padding: 28px 32px; max-width: 1100px; margin: 0 auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: #171a23; border: 1px solid #262a36; border-radius: 12px; padding: 20px; }
+  .card h2 { font-size: 15px; margin-bottom: 14px; color: #cdd2e0; }
+  label { display: block; font-size: 12px; color: #8b90a0; margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; background: #0f1117; border: 1px solid #2a2e3b; color: #e6e8ee; padding: 9px 12px; border-radius: 8px; font-size: 14px; }
+  input[type=color] { padding: 2px; height: 40px; }
+  input[type=file] { padding: 8px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  button.action { background: #4f6ef7; color: #fff; border: none; padding: 11px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 16px; width: 100%; }
+  button.action:hover { background: #3d5be0; }
+  button.action:disabled { background: #333a52; cursor: not-allowed; }
+  .result { margin-top: 18px; }
+  .result img { max-width: 100%; border-radius: 8px; border: 1px solid #2a2e3b; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .swatch { width: 56px; height: 56px; border-radius: 8px; border: 1px solid #2a2e3b; cursor: pointer; position: relative; }
+  .swatch span { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 10px; color: #8b90a0; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; margin-top: 8px; }
+  .badge.pass { background: #123d22; color: #4ade80; }
+  .badge.fail { background: #3d1220; color: #f87171; }
+  .hint { font-size: 12px; color: #6b7080; margin-top: 6px; }
+  .error { color: #f87171; font-size: 13px; margin-top: 10px; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .presets button { background: #1a1d27; border: 1px solid #2a2e3b; color: #aab0c0; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .presets button.active { background: #2a3350; border-color: #4f6ef7; color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Doc Studio</h1>
+  <span>images · posters · video · landers · A/B tests · validator</span>
+</header>
+<nav id="nav">
+  <button data-tab="editor" class="active">Image Editor</button>
+  <button data-tab="poster">Poster / Banner</button>
+  <button data-tab="thumb">Thumbnail / OG</button>
+  <button data-tab="batch">Batch Generator</button>
+  <button data-tab="validator">Ad Validator</button>
+  <button data-tab="perf">Performance</button>
+  <button data-tab="lander">Lander</button>
+  <button data-tab="ab">A/B Test</button>
+  <button data-tab="video">Video</button>
+  <button data-tab="launch">Launch</button>
+  <button data-tab="color">Color Tools</button>
+</nav>
+<div id="brandbar" style="display:flex;gap:10px;align-items:center;padding:10px 32px;border-bottom:1px solid #23262f;background:#14161f">
+  <span style="font-size:12px;color:#8b90a0">Brand kit:</span>
+  <button id="brand-save" style="background:#1a1d27;border:1px solid #2a2e3b;color:#aab0c0;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px">Save current colors</button>
+  <button id="brand-apply" style="background:#1a1d27;border:1px solid #2a2e3b;color:#aab0c0;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px">Apply saved kit</button>
+  <span id="brand-status" style="font-size:12px;color:#4ade80"></span>
+</div>
+<main>
+
+<!-- IMAGE EDITOR -->
+<section class="panel active" id="tab-editor">
+  <div class="grid">
+    <div class="card">
+      <h2>Input</h2>
+      <label>Image file</label>
+      <input type="file" id="ed-file" accept="image/*">
+      <div id="ed-info" class="hint"></div>
+      <label>Operation</label>
+      <select id="ed-op">
+        <option value="resize">Resize</option>
+        <option value="crop">Crop</option>
+        <option value="convert">Convert / Compress</option>
+        <option value="bgremove">Remove Background (AI)</option>
+      </select>
+      <div id="ed-resize-opts">
+        <div class="row">
+          <div><label>Width (px)</label><input type="number" id="ed-w" value="800"></div>
+          <div><label>Height (px)</label><input type="number" id="ed-h" value="600"></div>
+        </div>
+        <label>Fit mode</label>
+        <select id="ed-mode">
+          <option value="fit">Fit (keep aspect, pad)</option>
+          <option value="cover">Cover (crop to fill)</option>
+          <option value="stretch">Stretch</option>
+        </select>
+      </div>
+      <div id="ed-crop-opts" style="display:none">
+        <div class="row">
+          <div><label>X</label><input type="number" id="ed-x" value="0"></div>
+          <div><label>Y</label><input type="number" id="ed-y" value="0"></div>
+        </div>
+        <div class="row">
+          <div><label>Width</label><input type="number" id="ed-cw" value="400"></div>
+          <div><label>Height</label><input type="number" id="ed-ch" value="400"></div>
+        </div>
+      </div>
+      <div id="ed-convert-opts" style="display:none">
+        <div class="row">
+          <div><label>Output format</label>
+            <select id="ed-fmt"><option>PNG</option><option>JPEG</option><option selected>WEBP</option></select>
+          </div>
+          <div><label>Quality (1-100)</label><input type="number" id="ed-q" value="85" min="1" max="100"></div>
+        </div>
+        <label>Max width (0 = original)</label><input type="number" id="ed-maxw" value="0">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div><label>Also save as</label>
+          <select id="ed-outfmt"><option>PNG</option><option>JPEG</option><option>WEBP</option></select>
+        </div>
+      </div>
+      <button class="action" id="ed-go">Process</button>
+      <div class="error" id="ed-err"></div>
+    </div>
+    <div class="card">
+      <h2>Result</h2>
+      <div class="result" id="ed-result"><p class="hint">Processed image will appear here.</p></div>
+      <div id="ed-meta" class="hint"></div>
+    </div>
+  </div>
+</section>
+
+<!-- POSTER -->
+<section class="panel" id="tab-poster">
+  <div class="grid">
+    <div class="card">
+      <h2>Poster / Banner</h2>
+      <label>Preset</label>
+      <div class="presets" id="poster-presets"></div>
+      <div class="row" id="poster-custom-size" style="display:none">
+        <div><label>Width</label><input type="number" id="p-cw" value="1080"></div>
+        <div><label>Height</label><input type="number" id="p-ch" value="1080"></div>
+      </div>
+      <label>Title *</label><input type="text" id="p-title" placeholder="Big bold headline">
+      <label>Subtitle</label><input type="text" id="p-sub" placeholder="Optional supporting text">
+      <div class="row">
+        <div><label>Gradient</label>
+          <select id="p-grad"><option value="ocean">Ocean</option><option value="sunset">Sunset</option><option value="forest">Forest</option><option value="midnight">Midnight</option><option value="berry">Berry</option><option value="ember">Ember</option><option value="mono">Mono</option><option value="custom">Custom</option></select>
+        </div>
+        <div><label>Align</label>
+          <select id="p-align"><option value="center">Center</option><option value="left">Left</option></select>
+        </div>
+      </div>
+      <div class="row" id="p-colors">
+        <div><label>Color 1</label><input type="color" id="p-c1" value="#2193b0"></div>
+        <div><label>Color 2</label><input type="color" id="p-c2" value="#6dd5ed"></div>
+        <div><label>Text color</label><input type="color" id="p-tc" value="#ffffff"></div>
+      </div>
+      <label>Photo (optional)</label>
+      <input type="file" id="p-img" accept="image/*">
+      <label>Photo placement</label>
+      <select id="p-imgpos"><option value="background">Background (faded)</option><option value="top">Top band</option></select>
+      <label>Output format</label>
+      <select id="p-fmt"><option>PNG</option><option>JPEG</option><option>WEBP</option></select>
+      <button class="action" id="p-go">Generate Poster</button>
+      <div class="error" id="p-err"></div>
+    </div>
+    <div class="card">
+      <h2>Preview</h2>
+      <div class="result" id="p-result"><p class="hint">Your poster will appear here.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- THUMBNAIL -->
+<section class="panel" id="tab-thumb">
+  <div class="grid">
+    <div class="card">
+      <h2>Thumbnail / OG Image</h2>
+      <label>Preset</label>
+      <div class="presets" id="thumb-presets"></div>
+      <label>Title *</label><input type="text" id="t-title" placeholder="Short, punchy title">
+      <label>Subtitle</label><input type="text" id="t-sub" placeholder="Optional">
+      <label>Background image (optional)</label>
+      <input type="file" id="t-img" accept="image/*">
+      <label>Overlay darkness</label>
+      <input type="range" id="t-overlay" min="0" max="100" value="55">
+      <label style="display:flex;align-items:center;gap:8px;color:#cdd2e0">
+        <input type="checkbox" id="t-smartcrop" style="width:auto"> Smart crop — AI focal point (keeps subject centered)
+      </label>
+      <div class="row" id="t-colors">
+        <div><label>Gradient 1</label><input type="color" id="t-c1" value="#f12711"></div>
+        <div><label>Gradient 2</label><input type="color" id="t-c2" value="#f5af19"></div>
+        <div><label>Text color</label><input type="color" id="t-tc" value="#ffffff"></div>
+      </div>
+      <label>Output format</label>
+      <select id="t-fmt"><option>PNG</option><option>JPEG</option><option>WEBP</option></select>
+      <button class="action" id="t-go">Generate</button>
+      <div class="error" id="t-err"></div>
+    </div>
+    <div class="card">
+      <h2>Preview</h2>
+      <div class="result" id="t-result"><p class="hint">Your thumbnail will appear here.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- BATCH -->
+<section class="panel" id="tab-batch">
+  <div class="grid">
+    <div class="card">
+      <h2>Batch Creative Generator</h2>
+      <label>Headlines (one per line, max 20)</label>
+      <textarea id="b-titles" rows="5" placeholder="Summer Sale is here&#10;50% off everything&#10;New arrivals weekly"></textarea>
+      <label>...or upload a .txt / .csv file (one headline per line)</label>
+      <input type="file" id="b-headlines-file" accept=".txt,.csv,text/plain,text/csv">
+      <label>Subtitle (optional)</label>
+      <input type="text" id="b-sub" placeholder="Applied to all creatives">
+      <label>Sizes / placements</label>
+      <div class="presets" id="b-presets"></div>
+      <div class="row">
+        <div><label>Gradient</label>
+          <select id="b-grad"><option value="ocean">Ocean</option><option value="sunset">Sunset</option><option value="forest">Forest</option><option value="midnight">Midnight</option><option value="berry">Berry</option><option value="ember">Ember</option><option value="mono">Mono</option><option value="custom">Custom</option></select>
+        </div>
+        <div><label>Align</label>
+          <select id="b-align"><option value="center">Center</option><option value="left">Left</option></select>
+        </div>
+      </div>
+      <label>A/B variant gradients (optional — creates one variant per gradient)</label>
+      <div class="presets" id="b-grads"></div>
+      <div class="row">
+        <div><label>Color 1</label><input type="color" id="b-c1" value="#2193b0"></div>
+        <div><label>Color 2</label><input type="color" id="b-c2" value="#6dd5ed"></div>
+        <div><label>Text color</label><input type="color" id="b-tc" value="#ffffff"></div>
+      </div>
+      <label>Photo (optional, applied to all)</label>
+      <input type="file" id="b-img" accept="image/*">
+      <label>Photo placement</label>
+      <select id="b-imgpos"><option value="background">Background (faded)</option><option value="top">Top band</option></select>
+      <label>Format</label>
+      <select id="b-fmt"><option>PNG</option><option>JPEG</option><option>WEBP</option></select>
+      <button class="action" id="b-go">Generate ZIP</button>
+      <div class="hint" id="b-count"></div>
+      <div class="error" id="b-err"></div>
+    </div>
+    <div class="card">
+      <h2>Output</h2>
+      <div class="result" id="b-result"><p class="hint">A ZIP with one file per headline × size will download here.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- VALIDATOR -->
+<section class="panel" id="tab-validator">
+  <div class="grid">
+    <div class="card">
+      <h2>Copy Compliance Check</h2>
+      <label>Ad copy / headline / caption</label>
+      <textarea id="v-copy" rows="4" placeholder="Paste your ad text here..."></textarea>
+      <label>Platform</label>
+      <select id="v-platform">
+        <option value="all">All platforms</option>
+        <option value="meta">Meta (FB/IG)</option>
+        <option value="tiktok">TikTok</option>
+        <option value="google">Google Ads</option>
+        <option value="taboola">Taboola</option>
+        <option value="outbrain">Outbrain</option>
+        <option value="mgid">MGID</option>
+        <option value="revcontent">Revcontent</option>
+      </select>
+      <button class="action" id="v-copy-go">Validate Copy</button>
+      <div class="result" id="v-copy-result"></div>
+    </div>
+    <div class="card">
+      <h2>Creative Spec Check</h2>
+      <div class="row">
+        <div><label>Width (px)</label><input type="number" id="v-w" value="1080"></div>
+        <div><label>Height (px)</label><input type="number" id="v-h" value="1080"></div>
+      </div>
+      <div class="row">
+        <div><label>Format</label>
+          <select id="v-fmt"><option>PNG</option><option>JPEG</option><option>WEBP</option><option>GIF</option><option>MP4</option></select>
+        </div>
+        <div><label>File size (KB, optional)</label><input type="number" id="v-size" placeholder="0"></div>
+      </div>
+      <label>Platform</label>
+      <select id="v-spec-platform">
+        <option value="all">All platforms</option>
+        <option value="meta-feed">Meta Feed</option>
+        <option value="meta-story">Meta Story/Reel</option>
+        <option value="meta-og">Meta OG / Link Preview</option>
+        <option value="tiktok">TikTok</option>
+        <option value="google-display">Google Display</option>
+        <option value="taboola">Taboola</option>
+        <option value="outbrain">Outbrain</option>
+        <option value="mgid">MGID</option>
+        <option value="revcontent">Revcontent</option>
+      </select>
+      <button class="action" id="v-spec-go">Validate Specs</button>
+      <div class="result" id="v-spec-result"></div>
+    </div>
+    <div class="card">
+      <h2>Page Sanitizer</h2>
+      <label>Upload your own .html page — strips scripts, trackers, iframes, inline handlers &amp; comments</label>
+      <input type="file" id="s-file" accept=".html,.htm,text/html">
+      <button class="action" id="s-go">Sanitize Page</button>
+      <div class="hint" id="s-stats"></div>
+      <div class="result" id="s-result"></div>
+      <div class="error" id="s-err"></div>
+    </div>
+    <div class="card">
+      <h2>Page Tech + Policy Scan</h2>
+      <label>Landing page URL</label>
+      <input type="text" id="t-url" placeholder="https://yoursite.com/offer">
+      <label>Ad platform (for policy cross-check)</label>
+      <select id="t-platform">
+        <option value="all">All platforms</option>
+        <option value="meta">Meta</option>
+        <option value="tiktok">TikTok</option>
+        <option value="google">Google</option>
+        <option value="taboola">Taboola</option>
+        <option value="outbrain">Outbrain</option>
+        <option value="mgid">MGID</option>
+        <option value="revcontent">Revcontent</option>
+      </select>
+      <button class="action" id="t-go">Scan Page</button>
+      <div class="hint">Checks HTTPS, redirects, load time, meta tags, mobile viewport, trust signals, thin content — and cross-checks page text against ad policies.</div>
+      <div class="result" id="t-result"></div>
+      <div class="error" id="t-err"></div>
+    </div>
+    <div class="card">
+      <h2>Facebook Link Verification</h2>
+      <label>Destination URL (the link in your ad) *</label>
+      <input type="text" id="fb-url" placeholder="https://yoursite.com/offer">
+      <label>Ad copy (optional — enables ad↔page match check)</label>
+      <textarea id="fb-copy" rows="2" placeholder="Paste your ad primary text / headline"></textarea>
+      <button class="action" id="fb-go">Verify for Meta Review</button>
+      <div class="hint">End-to-end check against Meta's destination requirements: reachability, HTTPS, redirects, domain match, privacy policy, contact info, content policy, ad↔page consistency.</div>
+      <div class="result" id="fb-result"></div>
+      <div class="error" id="fb-err"></div>
+    </div>
+  </div>
+  <div class="error" id="v-err"></div>
+</section>
+
+<!-- PERFORMANCE -->
+<section class="panel" id="tab-perf">
+  <div class="grid">
+    <div class="card">
+      <h2>Log a Creative</h2>
+      <label>Name *</label><input type="text" id="pf-name" placeholder="e.g. summer-sale-v3">
+      <div class="row">
+        <div><label>Platform</label>
+          <select id="pf-platform"><option value="">—</option><option>meta</option><option>tiktok</option><option>google</option><option>taboola</option><option>outbrain</option><option>mgid</option><option>revcontent</option></select>
+        </div>
+        <div><label>Headline</label><input type="text" id="pf-headline"></div>
+      </div>
+      <div class="row">
+        <div><label>Spend ($)</label><input type="number" id="pf-spend" step="0.01" value="0"></div>
+        <div><label>Impressions</label><input type="number" id="pf-imp" value="0"></div>
+      </div>
+      <div class="row">
+        <div><label>Clicks</label><input type="number" id="pf-clicks" value="0"></div>
+        <div><label>Conversions</label><input type="number" id="pf-conv" value="0"></div>
+      </div>
+      <label>Notes</label><input type="text" id="pf-notes" placeholder="optional">
+      <label>Creative image (for fatigue detection)</label>
+      <input type="file" id="pf-img" accept="image/*">
+      <button class="action" id="pf-add">Log Creative</button>
+      <div class="error" id="pf-err"></div>
+    </div>
+    <div class="card">
+      <h2>Creative Fatigue Check</h2>
+      <label>Upload a new creative to compare against spent ones</label>
+      <input type="file" id="pf-check" accept="image/*">
+      <button class="action" id="pf-check-go">Check Similarity</button>
+      <div class="result" id="pf-check-result"></div>
+      <h2 style="margin-top:20px">Logged Creatives</h2>
+      <div class="result" id="pf-list"><p class="hint">No creatives logged yet.</p></div>
+    </div>
+    <div class="card">
+      <h2>Ad Account Warm-up Tracker</h2>
+      <label>Account name *</label><input type="text" id="ac-name" placeholder="e.g. BM-01 / Meta main">
+      <div class="row">
+        <div><label>Platform</label>
+          <select id="ac-platform"><option value="meta">Meta</option><option value="tiktok">TikTok</option><option value="google">Google</option></select>
+        </div>
+        <div><label>Created date</label><input type="date" id="ac-date"></div>
+      </div>
+      <label>Daily spend cap ($)</label><input type="number" id="ac-cap" value="20" step="1">
+      <label style="display:flex;gap:16px;color:#cdd2e0;font-size:13px">
+        <span><input type="checkbox" id="ac-pixel" style="width:auto"> Pixel installed</span>
+        <span><input type="checkbox" id="ac-bm" style="width:auto"> BM verified</span>
+        <span><input type="checkbox" id="ac-pay" style="width:auto"> Payment added</span>
+      </label>
+      <button class="action" id="ac-add">Track Account</button>
+      <div class="error" id="ac-err"></div>
+      <div class="result" id="ac-list"></div>
+    </div>
+    <div class="card">
+      <h2>Activity Audit Trail</h2>
+      <div class="hint">Every API action is logged — generations, validations, scans, exports.</div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button id="au-refresh" style="background:#1a1d27;border:1px solid #2a2e3b;color:#aab0c0;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px">Refresh</button>
+        <button id="au-clear" style="background:#1a1d27;border:1px solid #2a2e3b;color:#f87171;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px">Clear log</button>
+      </div>
+      <div class="result" id="au-list"></div>
+    </div>
+    <div class="card">
+      <h2>Meta Conversions API</h2>
+      <div class="hint">Send server-side conversion events to Meta — official S2S channel, no browser pixel needed.</div>
+      <div class="row">
+        <div><label>Pixel / Dataset ID</label><input type="text" id="capi-pixel"></div>
+        <div><label>Access Token</label><input type="password" id="capi-token"></div>
+      </div>
+      <div class="row">
+        <div><label>Event name</label><input type="text" id="capi-event" value="Lead"></div>
+        <div><label>Event ID (optional, for dedup)</label><input type="text" id="capi-eid"></div>
+      </div>
+      <label>Email (hashed server-side)</label><input type="text" id="capi-email">
+      <label>Source URL</label><input type="text" id="capi-url" placeholder="https://yoursite.com/offer">
+      <label>Custom data (JSON)</label><input type="text" id="capi-cd" placeholder='{"value": 29.99, "currency": "USD"}'>
+      <label>Test event code (optional)</label><input type="text" id="capi-test">
+      <button class="action" id="capi-go">Send Event</button>
+      <div class="result" id="capi-result"></div>
+      <div class="error" id="capi-err"></div>
+    </div>
+  </div>
+</section>
+
+<!-- LANDER -->
+<section class="panel" id="tab-lander">
+  <div class="grid">
+    <div class="card">
+      <h2>Lander Generator</h2>
+      <label>Template</label>
+      <select id="l-tpl">
+        <option value="hero">Hero (big headline + CTA)</option>
+        <option value="minimal">Minimal (headline + bullets + CTA)</option>
+        <option value="features">Features (cards + CTA)</option>
+        <option value="product">Product (image + bullets + CTA)</option>
+        <option value="waitlist">Waitlist (email capture)</option>
+        <option value="article">Article bridge (content pre-lander)</option>
+        <option value="leadmagnet">Lead magnet (free resource opt-in)</option>
+      </select>
+      <label>Headline *</label><input type="text" id="l-headline" placeholder="Your offer in one line">
+      <label>Subheadline</label><input type="text" id="l-sub" placeholder="Supporting text">
+      <label>Bullet points (one per line, max 12)</label>
+      <textarea id="l-bullets" rows="4" placeholder="Fast delivery&#10;24/7 support&#10;30-day guarantee"></textarea>
+      <div class="row">
+        <div><label>CTA button text</label><input type="text" id="l-cta" value="Get Started"></div>
+        <div><label>CTA link</label><input type="text" id="l-url" value="#" placeholder="https://..."></div>
+      </div>
+      <div class="row">
+        <div><label>Color 1</label><input type="color" id="l-c1" value="#4f6ef7"></div>
+        <div><label>Color 2</label><input type="color" id="l-c2" value="#8b5cf6"></div>
+      </div>
+      <label>Background</label>
+      <select id="l-bg"><option value="gradient">Gradient</option><option value="dark">Dark solid</option></select>
+      <label>Image (optional, embedded — keep under 3MB)</label>
+      <input type="file" id="l-img" accept="image/*">
+      <label>Footer / disclaimer text</label>
+      <input type="text" id="l-footer" placeholder="© 2026 Your Brand · Privacy · Terms">
+      <label>Business name (auto © year)</label><input type="text" id="l-biz" placeholder="Your Brand LLC">
+      <div class="row">
+        <div><label>Website URL</label><input type="text" id="l-web" placeholder="https://yoursite.com"></div>
+        <div><label>Privacy URL</label><input type="text" id="l-priv" placeholder="https://yoursite.com/privacy"></div>
+      </div>
+      <div class="row">
+        <div><label>Terms URL</label><input type="text" id="l-terms" placeholder="https://yoursite.com/terms"></div>
+        <div><label>About text (trust section)</label><input type="text" id="l-about" placeholder="Who you are, what you do"></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;color:#cdd2e0">
+        <input type="checkbox" id="l-exitpop" style="width:auto"> Add exit-intent popup (shows once when visitor tries to leave)
+      </label>
+      <div id="l-popup-fields" style="display:none">
+        <label>Popup headline</label><input type="text" id="l-pp-head" placeholder="Wait — don't go yet">
+        <label>Popup offer text</label><input type="text" id="l-pp-offer" placeholder="Get 10% off if you sign up now">
+        <div class="row">
+          <div><label>Popup CTA text</label><input type="text" id="l-pp-cta" value="Claim Offer"></div>
+          <div><label>Popup CTA link</label><input type="text" id="l-pp-url" placeholder="https://..."></div>
+        </div>
+      </div>
+      <button class="action" id="l-go">Generate Lander</button>
+      <div class="error" id="l-err"></div>
+    </div>
+    <div class="card">
+      <h2>Preview &amp; Download</h2>
+      <div class="result" id="l-result"><p class="hint">Your lander preview will appear here.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- A/B TEST -->
+<section class="panel" id="tab-ab">
+  <div class="grid">
+    <div class="card">
+      <h2>Create A/B Test</h2>
+      <label>Test name *</label><input type="text" id="ab-name" placeholder="e.g. headline-test-oct">
+      <label>Variant headlines (one per line = one variant, 2–10)</label>
+      <textarea id="ab-headlines" rows="4" placeholder="Save 50% today only&#10;New arrivals just dropped&#10;Your cart misses you"></textarea>
+      <label>Optional per-variant subheads (one per line, aligned)</label>
+      <textarea id="ab-subheads" rows="2" placeholder="Leave blank to share one subhead"></textarea>
+      <label>Shared subhead (used if per-variant blank)</label><input type="text" id="ab-sub">
+      <label>Bullets (one per line)</label>
+      <textarea id="ab-bullets" rows="3" placeholder="Fast shipping&#10;30-day returns"></textarea>
+      <div class="row">
+        <div><label>CTA text</label><input type="text" id="ab-cta" value="Get Started"></div>
+        <div><label>Destination URL *</label><input type="text" id="ab-dest" placeholder="https://your-site.com/offer"></div>
+      </div>
+      <label>Template</label>
+      <select id="ab-tpl">
+        <option value="hero">Hero</option>
+        <option value="minimal">Minimal</option>
+        <option value="features">Features</option>
+        <option value="product">Product</option>
+        <option value="waitlist">Waitlist</option>
+        <option value="article">Article bridge</option>
+        <option value="leadmagnet">Lead magnet</option>
+      </select>
+      <div class="row">
+        <div><label>Color 1</label><input type="color" id="ab-c1" value="#4f6ef7"></div>
+        <div><label>Color 2</label><input type="color" id="ab-c2" value="#8b5cf6"></div>
+      </div>
+      <label>Background</label>
+      <select id="ab-bg"><option value="gradient">Gradient</option><option value="dark">Dark solid</option></select>
+      <label>Footer / disclaimer</label><input type="text" id="ab-footer" placeholder="© 2026 Your Brand">
+      <button class="action" id="ab-create">Create Test</button>
+      <div class="error" id="ab-err"></div>
+      <div class="result" id="ab-created"></div>
+    </div>
+    <div class="card">
+      <h2>Tests &amp; Results</h2>
+      <div class="result" id="ab-tests"><p class="hint">No tests yet.</p></div>
+      <div class="result" id="ab-results"></div>
+    </div>
+    <div class="card">
+      <h2>Link Shortener + Postback</h2>
+      <label>Destination URL *</label><input type="text" id="ln-dest" placeholder="https://your-site.com/offer">
+      <div class="row">
+        <div><label>Slug (optional)</label><input type="text" id="ln-slug" placeholder="auto"></div>
+        <div><label>Title (link preview)</label><input type="text" id="ln-title"></div>
+      </div>
+      <label>Description (preview)</label><input type="text" id="ln-desc">
+      <label>Preview image URL (optional)</label><input type="text" id="ln-img" placeholder="https://.../og.png">
+      <label>Postback URL (optional — fires on each click)</label>
+      <input type="text" id="ln-postback" placeholder="https://tracker.com/pb?cid={clickid}">
+      <div class="hint">Tokens: {clickid} = unique click ID, {slug} = link slug</div>
+      <button class="action" id="ln-create">Create Short Link</button>
+      <div class="error" id="ln-err"></div>
+      <div class="result" id="ln-result"></div>
+      <div class="result" id="ln-list"></div>
+    </div>
+  </div>
+</section>
+
+<!-- VIDEO -->
+<section class="panel" id="tab-video">
+  <div class="grid">
+    <div class="card">
+      <h2>Video Tools</h2>
+      <label>Video file (mp4)</label>
+      <input type="file" id="vd-file" accept="video/mp4,video/*">
+      <div id="vd-info" class="hint"></div>
+      <label>Operation</label>
+      <select id="vd-op">
+        <option value="info">Probe info</option>
+        <option value="thumb">Extract thumbnail</option>
+        <option value="resize">Resize</option>
+        <option value="compress">Compress</option>
+        <option value="validate">Validate specs</option>
+      </select>
+      <div id="vd-thumb-opts" style="display:none">
+        <label>Timestamp (sec)</label><input type="number" id="vd-time" value="1" step="0.5">
+      </div>
+      <div id="vd-resize-opts" style="display:none">
+        <div class="row">
+          <div><label>Width</label><input type="number" id="vd-w" value="1080"></div>
+          <div><label>Height</label><input type="number" id="vd-h" value="1920"></div>
+        </div>
+        <label>Mode</label>
+        <select id="vd-mode"><option value="fit">Fit (pad)</option><option value="cover">Cover (crop)</option><option value="stretch">Stretch</option></select>
+      </div>
+      <div id="vd-compress-opts" style="display:none">
+        <label>Quality (CRF 18=best … 40=smallest)</label><input type="number" id="vd-crf" value="28" min="18" max="40">
+        <label>Max width (0 = keep)</label><input type="number" id="vd-maxw" value="0">
+      </div>
+      <div id="vd-validate-opts" style="display:none">
+        <label>Platform</label>
+        <select id="vd-platform">
+          <option value="all">All platforms</option>
+          <option value="meta-reels">Meta Reels/Stories</option>
+          <option value="meta-feed">Meta Feed</option>
+          <option value="tiktok">TikTok</option>
+          <option value="youtube">YouTube Ad</option>
+          <option value="google-demand">Google Demand Gen</option>
+        </select>
+      </div>
+      <button class="action" id="vd-go">Process</button>
+      <div class="error" id="vd-err"></div>
+    </div>
+    <div class="card">
+      <h2>Result</h2>
+      <div class="result" id="vd-result"><p class="hint">Output appears here.</p></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>Slideshow Maker — images → MP4</h2>
+    <label>Images (select multiple, max 30)</label>
+    <input type="file" id="sl-files" accept="image/*" multiple>
+    <div class="row">
+      <div><label>Seconds per slide</label><input type="number" id="sl-sec" value="3" step="0.5"></div>
+      <div><label>Width</label><input type="number" id="sl-w" value="1080"></div>
+      <div><label>Height</label><input type="number" id="sl-h" value="1080"></div>
+    </div>
+    <label>Transition</label>
+    <select id="sl-trans"><option value="none">None</option><option value="fade">Fade</option></select>
+    <button class="action" id="sl-go">Create Slideshow MP4</button>
+    <div class="error" id="sl-err"></div>
+    <div class="result" id="sl-result"></div>
+  </div>
+</section>
+
+<!-- LAUNCH CHECKLIST -->
+<section class="panel" id="tab-launch">
+  <div class="card" style="max-width:760px">
+    <h2>Campaign Launch Checklist</h2>
+    <div class="hint">Auto-checked against your actual data — green means the tool confirms it's done.</div>
+    <div id="launch-progress" style="margin:16px 0"></div>
+    <div id="launch-steps"></div>
+  </div>
+</section>
+
+<!-- COLOR -->
+<section class="panel" id="tab-color">
+  <div class="grid">
+    <div class="card">
+      <h2>Extract palette from image</h2>
+      <label>Image</label>
+      <input type="file" id="c-file" accept="image/*">
+      <label>Number of colors</label>
+      <input type="number" id="c-count" value="6" min="2" max="12">
+      <button class="action" id="c-palette-go">Extract Palette</button>
+      <div class="result" id="c-palette"></div>
+    </div>
+    <div class="card">
+      <h2>Color harmony</h2>
+      <label>Base color</label>
+      <input type="color" id="c-base" value="#4f6ef7">
+      <label>Scheme</label>
+      <select id="c-scheme">
+        <option value="complementary">Complementary</option>
+        <option value="analogous">Analogous</option>
+        <option value="triadic">Triadic</option>
+        <option value="split-complementary">Split complementary</option>
+        <option value="tetradic">Tetradic</option>
+        <option value="monochromatic">Monochromatic</option>
+      </select>
+      <button class="action" id="c-harm-go">Generate</button>
+      <div class="result" id="c-harmony"></div>
+    </div>
+    <div class="card">
+      <h2>Contrast checker</h2>
+      <div class="row">
+        <div><label>Foreground</label><input type="color" id="c-fg" value="#ffffff"></div>
+        <div><label>Background</label><input type="color" id="c-bg" value="#1a1d27"></div>
+      </div>
+      <button class="action" id="c-contrast-go">Check</button>
+      <div class="result" id="c-contrast"></div>
+    </div>
+    <div class="card">
+      <h2>All colors</h2>
+      <div class="hint">Palettes, harmonies and contrast results collect here. Click any swatch to copy its hex.</div>
+      <div class="swatches" id="c-all"></div>
+    </div>
+    <div class="card">
+      <h2>AI Image Analysis</h2>
+      <label>Image</label>
+      <input type="file" id="a-file" accept="image/*">
+      <label>Target aspect (optional, e.g. 1.78 for 16:9)</label>
+      <input type="number" id="a-aspect" step="0.01" placeholder="0 = none">
+      <button class="action" id="a-go">Analyze</button>
+      <button class="action" id="a-caption" style="background:#2a3350">AI Caption (HF)</button>
+      <div class="result" id="a-caption-result"></div>
+      <div class="result" id="a-result"></div>
+    </div>
+    <div class="card">
+      <h2>AI Copy Generator</h2>
+      <label>Product / offer</label>
+      <input type="text" id="g-product" placeholder="e.g. noise-cancelling headphones">
+      <label>Audience</label>
+      <input type="text" id="g-audience" placeholder="e.g. remote workers">
+      <label>Tone</label>
+      <select id="g-tone">
+        <option value="energetic">Energetic</option>
+        <option value="professional">Professional</option>
+        <option value="playful">Playful</option>
+        <option value="urgent">Urgent</option>
+      </select>
+      <label>Count</label>
+      <input type="number" id="g-count" value="8" min="1" max="20">
+      <button class="action" id="g-go">Generate Headlines</button>
+      <div class="hint" id="g-source"></div>
+      <div class="result" id="g-result"></div>
+    </div>
+  </div>
+  <div class="error" id="c-err"></div>
+</section>
+
+</main>
+
+<script>
+// Tabs
+const tabs = document.querySelectorAll('nav button');
+const panels = document.querySelectorAll('.panel');
+tabs.forEach(b => b.addEventListener('click', () => {
+  tabs.forEach(x => x.classList.remove('active'));
+  panels.forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById('tab-' + b.dataset.tab).classList.add('active');
+}));
+
+// Preset chips
+function initPresets(containerId, items, hiddenRow) {
+  const c = document.getElementById(containerId);
+  items.forEach(([key, label]) => {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.dataset.key = key;
+    btn.addEventListener('click', () => {
+      c.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+      btn.classList.add('active');
+      if (hiddenRow) hiddenRow.style.display = key === 'custom' ? 'flex' : 'none';
+    });
+    c.appendChild(btn);
+  });
+  c.firstChild.classList.add('active');
+  if (hiddenRow) hiddenRow.style.display = 'none';
+  return c;
+}
+const posterPresets = [['instagram-post','IG Post'],['instagram-story','IG Story'],['facebook-post','FB Post'],['twitter-header','Twitter Header'],['youtube-thumbnail','YT Thumb'],['a4-poster','A4 Poster'],['letter-poster','Letter'],['custom','Custom']];
+const thumbPresets = [['youtube-thumbnail','YouTube 1280×720'],['og-image','OG Image 1200×630'],['twitter-card','Twitter Card 1200×675']];
+initPresets('poster-presets', posterPresets, document.getElementById('poster-custom-size'));
+initPresets('thumb-presets', thumbPresets, null);
+function selectedPreset(id) {
+  const btn = document.querySelectorAll(`#${id} button.active`)[0];
+  return btn ? btn.dataset.key : null;
+}
+
+// Editor op toggles
+const opSel = document.getElementById('ed-op');
+function toggleOp() {
+  const op = opSel.value;
+  document.getElementById('ed-resize-opts').style.display = op === 'resize' ? 'block' : 'none';
+  document.getElementById('ed-crop-opts').style.display = op === 'crop' ? 'block' : 'none';
+  document.getElementById('ed-convert-opts').style.display = op === 'convert' ? 'block' : 'none';
+  // bgremove uses same file input; no extra opts needed
+}
+opSel.addEventListener('change', toggleOp);
+
+async function postFile(url, fd, btn) {
+  btn.disabled = true;
+  try {
+    const res = await fetch(url, { method: 'POST', body: fd });
+    if (!res.ok) {
+      const t = await res.text();
+      throw new Error(t.slice(0, 200));
+    }
+    return res.blob();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function showImage(container, blob, filename) {
+  const url = URL.createObjectURL(blob);
+  if (blob.type === 'application/zip') {
+    container.innerHTML = `<a href="${url}" download="${filename}" style="color:#4f6ef7;font-size:14px">⬇ Download ${filename} (${(blob.size/1024).toFixed(0)} KB)</a>`;
+    return;
+  }
+  container.innerHTML = `<img src="${url}"><br><a href="${url}" download="${filename}" style="color:#4f6ef7;font-size:13px">Download ${filename}</a>`;
+}
+
+// Image editor
+document.getElementById('ed-file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => document.getElementById('ed-info').textContent = `${f.name} — ${img.width}×${img.height}px, ${(f.size/1024).toFixed(0)} KB`;
+  img.src = URL.createObjectURL(f);
+});
+opSel.dispatchEvent(new Event('change'));
+document.getElementById('ed-go').addEventListener('click', async () => {
+  const err = document.getElementById('ed-err');
+  err.textContent = '';
+  const file = document.getElementById('ed-file').files[0];
+  if (!file) { err.textContent = 'Choose an image first.'; return; }
+  const op = opSel.value;
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('fmt', document.getElementById('ed-outfmt').value);
+  if (op === 'resize') {
+    fd.append('width', document.getElementById('ed-w').value);
+    fd.append('height', document.getElementById('ed-h').value);
+    fd.append('mode', document.getElementById('ed-mode').value);
+  } else if (op === 'crop') {
+    ['x','y','cw','ch'].forEach((id,i) => {});
+    fd.append('x', document.getElementById('ed-x').value);
+    fd.append('y', document.getElementById('ed-y').value);
+    fd.append('width', document.getElementById('ed-cw').value);
+    fd.append('height', document.getElementById('ed-ch').value);
+  } else if (op === 'bgremove') {
+    // no extra fields; output is always PNG with alpha
+  } else {
+    fd.append('fmt', document.getElementById('ed-fmt').value);
+    fd.append('quality', document.getElementById('ed-q').value);
+    fd.append('max_width', document.getElementById('ed-maxw').value);
+  }
+  try {
+    const url = op === 'bgremove' ? '/api/ml/remove-background' : `/api/image/${op === 'convert' ? 'convert' : op}`;
+    const outFmt = op === 'bgremove' ? 'png' : document.getElementById('ed-outfmt').value.toLowerCase();
+    const blob = await postFile(url, fd, document.getElementById('ed-go'));
+    showImage(document.getElementById('ed-result'), blob, `edited.${outFmt}`);
+    document.getElementById('ed-meta').textContent = `Output: ${(blob.size/1024).toFixed(0)} KB`;
+  } catch (e) { err.textContent = 'Error: ' + e.message; }
+});
+
+// Poster
+document.getElementById('p-grad').addEventListener('change', e => {
+  const v = e.target.value;
+  const presets = {sunset:['#ff7e5f','#feb47b'],ocean:['#2193b0','#6dd5ed'],forest:['#134e5e','#71b280'],midnight:['#232526','#414345'],berry:['#8e2de2','#4a00e0'],ember:['#f12711','#f5af19'],mono:['#232526','#414345']};
+  if (presets[v]) { document.getElementById('p-c1').value = presets[v][0]; document.getElementById('p-c2').value = presets[v][1]; }
+});
+document.getElementById('p-go').addEventListener('click', async () => {
+  const err = document.getElementById('p-err');
+  err.textContent = '';
+  if (!document.getElementById('p-title').value.trim()) { err.textContent = 'Title is required.'; return; }
+  const fd = new FormData();
+  fd.append('title', document.getElementById('p-title').value);
+  fd.append('subtitle', document.getElementById('p-sub').value);
+  fd.append('preset', selectedPreset('poster-presets'));
+  fd.append('custom_width', document.getElementById('p-cw').value);
+  fd.append('custom_height', document.getElementById('p-ch').value);
+  fd.append('gradient', document.getElementById('p-grad').value);
+  fd.append('color1', document.getElementById('p-c1').value);
+  fd.append('color2', document.getElementById('p-c2').value);
+  fd.append('title_color', document.getElementById('p-tc').value);
+  fd.append('align', document.getElementById('p-align').value);
+  const img = document.getElementById('p-img').files[0];
+  if (img) fd.append('image', img);
+  fd.append('image_position', document.getElementById('p-imgpos').value);
+  fd.append('fmt', document.getElementById('p-fmt').value);
+  try {
+    const blob = await postFile('/api/poster', fd, document.getElementById('p-go'));
+    showImage(document.getElementById('p-result'), blob, `poster.${document.getElementById('p-fmt').value.toLowerCase()}`);
+  } catch (e) { err.textContent = 'Error: ' + e.message; }
+});
+
+// Thumbnail
+document.getElementById('t-go').addEventListener('click', async () => {
+  const err = document.getElementById('t-err');
+  err.textContent = '';
+  if (!document.getElementById('t-title').value.trim()) { err.textContent = 'Title is required.'; return; }
+  const fd = new FormData();
+  fd.append('title', document.getElementById('t-title').value);
+  fd.append('subtitle', document.getElementById('t-sub').value);
+  fd.append('preset', selectedPreset('thumb-presets'));
+  fd.append('gradient', 'ember');
+  fd.append('color1', document.getElementById('t-c1').value);
+  fd.append('color2', document.getElementById('t-c2').value);
+  fd.append('title_color', document.getElementById('t-tc').value);
+  const img = document.getElementById('t-img').files[0];
+  if (img) fd.append('bg_image', img);
+  fd.append('image_overlay', document.getElementById('t-overlay').value / 100);
+  fd.append('smart_crop', document.getElementById('t-smartcrop').checked);
+  fd.append('fmt', document.getElementById('t-fmt').value);
+  try {
+    const blob = await postFile('/api/thumbnail', fd, document.getElementById('t-go'));
+    showImage(document.getElementById('t-result'), blob, `thumbnail.${document.getElementById('t-fmt').value.toLowerCase()}`);
+  } catch (e) { err.textContent = 'Error: ' + e.message; }
+});
+
+// Batch gradient rotation checkboxes
+(function initGradChecks() {
+  const c = document.getElementById('b-grads');
+  ['sunset','ocean','forest','midnight','berry','ember','mono'].forEach(g => {
+    const btn = document.createElement('button');
+    btn.textContent = g;
+    btn.dataset.grad = g;
+    btn.style.opacity = '0.45';
+    btn.addEventListener('click', () => {
+      btn.classList.toggle('active');
+      btn.style.opacity = btn.classList.contains('active') ? '1' : '0.45';
+    });
+    c.appendChild(btn);
+  });
+})();
+
+// Batch preset checkboxes
+const batchItems = [['instagram-post','IG Post'],['instagram-story','IG Story'],['facebook-post','FB Post'],['twitter-header','Twitter Header'],['youtube-thumbnail','YT Thumb'],['og-image','OG Image'],['a4-poster','A4 Poster'],['letter-poster','Letter']];
+(function initBatchPresets() {
+  const c = document.getElementById('b-presets');
+  batchItems.forEach(([key, label], i) => {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.dataset.key = key;
+    btn.classList.toggle('active', ['instagram-post','facebook-post','youtube-thumbnail'].includes(key));
+    btn.style.opacity = btn.classList.contains('active') ? '1' : '0.45';
+    btn.addEventListener('click', () => {
+      btn.classList.toggle('active');
+      btn.style.opacity = btn.classList.contains('active') ? '1' : '0.45';
+    });
+    c.appendChild(btn);
+  });
+})();
+document.getElementById('b-grad').addEventListener('change', e => {
+  const presets = {sunset:['#ff7e5f','#feb47b'],ocean:['#2193b0','#6dd5ed'],forest:['#134e5e','#71b280'],midnight:['#232526','#414345'],berry:['#8e2de2','#4a00e0'],ember:['#f12711','#f5af19'],mono:['#232526','#414345']};
+  if (presets[e.target.value]) { document.getElementById('b-c1').value = presets[e.target.value][0]; document.getElementById('b-c2').value = presets[e.target.value][1]; }
+});
+document.getElementById('b-go').addEventListener('click', async () => {
+  const err = document.getElementById('b-err');
+  err.textContent = '';
+  const titles = document.getElementById('b-titles').value;
+  const nTitles = titles.split('\n').map(t => t.trim()).filter(Boolean).length;
+  const presets = [...document.querySelectorAll('#b-presets button.active')].map(b => b.dataset.key);
+  if (!nTitles) { err.textContent = 'Enter at least one headline.'; return; }
+  if (!presets.length) { err.textContent = 'Select at least one size.'; return; }
+  const grads = [...document.querySelectorAll('#b-grads button.active')].map(b => b.dataset.grad);
+  const variants = Math.max(1, grads.length);
+  document.getElementById('b-count').textContent = `Generating ${nTitles} × ${presets.length} × ${variants} = ${nTitles * presets.length * variants} creatives...`;
+  const fd = new FormData();
+  fd.append('titles', titles);
+  fd.append('subtitle', document.getElementById('b-sub').value);
+  fd.append('presets', presets.join(','));
+  fd.append('gradient', document.getElementById('b-grad').value);
+  fd.append('color1', document.getElementById('b-c1').value);
+  fd.append('color2', document.getElementById('b-c2').value);
+  fd.append('title_color', document.getElementById('b-tc').value);
+  fd.append('align', document.getElementById('b-align').value);
+  const img = document.getElementById('b-img').files[0];
+  if (img) fd.append('image', img);
+  fd.append('image_position', document.getElementById('b-imgpos').value);
+  if (grads.length) fd.append('gradients', grads.join(','));
+  fd.append('fmt', document.getElementById('b-fmt').value);
+  try {
+    const blob = await postFile('/api/batch', fd, document.getElementById('b-go'));
+    showImage(document.getElementById('b-result'), blob, 'creatives-batch.zip');
+    document.getElementById('b-count').textContent = `Done — ${nTitles * presets.length * variants} creatives, ${(blob.size/1024).toFixed(0)} KB ZIP`;
+  } catch (e) {
+    document.getElementById('b-count').textContent = '';
+    err.textContent = 'Error: ' + e.message.slice(0, 200);
+  }
+});
+
+// AI image analysis
+document.getElementById('a-go').addEventListener('click', async () => {
+  const err = document.getElementById('c-err');
+  err.textContent = '';
+  const file = document.getElementById('a-file').files[0];
+  if (!file) { err.textContent = 'Choose an image.'; return; }
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('target_aspect', document.getElementById('a-aspect').value || 0);
+  try {
+    const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    document.getElementById('a-result').innerHTML = `
+      <div class="hint">${d.width}×${d.height} · aspect ${d.aspect}</div>
+      <div>Blur score: <b>${d.blur_score}</b> ${d.blur_score < 50 ? '<span class="badge fail">soft</span>' : '<span class="badge pass">sharp</span>'}</div>
+      <div>Brightness: <b>${d.brightness}</b> · Colorfulness: <b>${d.colorfulness}</b></div>
+      <div>AI focal point: <b>x=${d.focal_point.x}, y=${d.focal_point.y}</b></div>
+      ${d.suggested_crop ? `<div>Suggested ${document.getElementById('a-aspect').value}:1 crop: x=${d.suggested_crop.x}, y=${d.suggested_crop.y}, ${d.suggested_crop.width}×${d.suggested_crop.height}</div>` : ''}
+      <div>Suggested text color: <span class="swatch" style="display:inline-block;width:18px;height:18px;border-radius:4px;background:${d.suggested_text_color};vertical-align:middle"></span> <code>${d.suggested_text_color}</code></div>`;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// AI caption
+document.getElementById('a-caption').addEventListener('click', async () => {
+  const err = document.getElementById('c-err');
+  err.textContent = '';
+  const file = document.getElementById('a-file').files[0];
+  if (!file) { err.textContent = 'Choose an image first.'; return; }
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/ml/caption', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const d = await res.json();
+    document.getElementById('a-caption-result').innerHTML =
+      d.caption ? `<div class="hint">Caption:</div><div style="font-size:14px;padding:8px;background:#0f1117;border-radius:6px;border:1px solid #2a2e3b">${d.caption}</div>
+      <button class="action" id="a-use-caption" style="margin-top:8px">Use as product description</button>` :
+      '<div class="hint">No caption returned.</div>';
+    const btn = document.getElementById('a-use-caption');
+    if (btn) btn.onclick = () => {
+      document.getElementById('g-product').value = d.caption;
+      document.querySelector('nav button[data-tab="color"]').click();
+    };
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// AI copy generator
+document.getElementById('g-go').addEventListener('click', async () => {
+  const err = document.getElementById('c-err');
+  err.textContent = '';
+  const product = document.getElementById('g-product').value.trim();
+  if (!product) { err.textContent = 'Enter a product or offer.'; return; }
+  const fd = new FormData();
+  fd.append('product', product);
+  fd.append('audience', document.getElementById('g-audience').value);
+  fd.append('tone', document.getElementById('g-tone').value);
+  fd.append('count', document.getElementById('g-count').value);
+  try {
+    const res = await fetch('/api/copy/generate', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    document.getElementById('g-source').textContent =
+      d.source === 'llm' ? 'Generated by LLM' : 'Generated by templates — set HF_TOKEN or LLM_API_KEY for AI copy';
+    const box = document.getElementById('g-result');
+    box.innerHTML = '';
+    d.headlines.forEach((h, i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #23262f;font-size:13px';
+      const sent = d.sentiment && d.sentiment[i];
+      const sentBadge = sent ? ` <span class="badge ${sent.label === 'positive' || sent.label === 'LABEL_2' ? 'pass' : 'fail'}" style="font-size:10px">${sent.label} ${(sent.score*100).toFixed(0)}%</span>` : '';
+      row.innerHTML = `<span style="color:#6b7080;width:20px">${i+1}.</span><span style="flex:1">${h}${sentBadge}</span>`;
+      const cp = document.createElement('button');
+      cp.textContent = 'Copy';
+      cp.style.cssText = 'background:#1a1d27;border:1px solid #2a2e3b;color:#aab0c0;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px';
+      cp.onclick = () => navigator.clipboard.writeText(h);
+      row.appendChild(cp);
+      const lp = document.createElement('button');
+      lp.textContent = '→ Lander';
+      lp.style.cssText = 'background:#1a1d27;border:1px solid #4f6ef7;color:#8fa4ff;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px';
+      lp.onclick = () => {
+        document.getElementById('l-headline').value = h;
+        document.getElementById('l-sub').value = document.getElementById('g-product').value;
+        document.querySelector('nav button[data-tab="lander"]').click();
+      };
+      row.appendChild(lp);
+      box.appendChild(row);
+    });
+    // one-click: send all to batch textarea
+    const send = document.createElement('button');
+    send.textContent = '→ Send to Batch Generator';
+    send.style.cssText = 'margin-top:10px;background:#4f6ef7;border:none;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:12px';
+    send.onclick = () => {
+      document.getElementById('b-titles').value = d.headlines.join('\n');
+      document.querySelector('nav button[data-tab="batch"]').click();
+    };
+    box.appendChild(send);
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// Lander generator
+document.getElementById('l-exitpop').addEventListener('change', e => {
+  document.getElementById('l-popup-fields').style.display = e.target.checked ? 'block' : 'none';
+});
+document.getElementById('l-go').addEventListener('click', async () => {
+  const err = document.getElementById('l-err');
+  err.textContent = '';
+  const headline = document.getElementById('l-headline').value.trim();
+  if (!headline) { err.textContent = 'Headline is required.'; return; }
+  const fd = new FormData();
+  fd.append('template', document.getElementById('l-tpl').value);
+  fd.append('headline', headline);
+  fd.append('subhead', document.getElementById('l-sub').value);
+  fd.append('bullets', document.getElementById('l-bullets').value);
+  fd.append('cta_text', document.getElementById('l-cta').value);
+  fd.append('cta_url', document.getElementById('l-url').value);
+  fd.append('color1', document.getElementById('l-c1').value);
+  fd.append('color2', document.getElementById('l-c2').value);
+  fd.append('bg', document.getElementById('l-bg').value);
+  fd.append('footer', document.getElementById('l-footer').value);
+  fd.append('biz_name', document.getElementById('l-biz').value);
+  fd.append('website_url', document.getElementById('l-web').value);
+  fd.append('privacy_url', document.getElementById('l-priv').value);
+  fd.append('terms_url', document.getElementById('l-terms').value);
+  fd.append('about_text', document.getElementById('l-about').value);
+  fd.append('exit_popup', document.getElementById('l-exitpop').checked);
+  fd.append('popup_headline', document.getElementById('l-pp-head').value);
+  fd.append('popup_offer', document.getElementById('l-pp-offer').value);
+  fd.append('popup_cta', document.getElementById('l-pp-cta').value);
+  fd.append('popup_cta_url', document.getElementById('l-pp-url').value);
+  const img = document.getElementById('l-img').files[0];
+  if (img) fd.append('image', img);
+  try {
+    const res = await fetch('/api/lander', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    document.getElementById('l-result').innerHTML =
+      `<iframe src="${url}" style="width:100%;height:480px;border:1px solid #2a2e3b;border-radius:8px;background:#fff"></iframe>
+       <br><a href="${url}" download="lander.html" style="color:#4f6ef7;font-size:13px">Download lander.html (${(blob.size/1024).toFixed(0)} KB)</a>
+       <div class="hint" style="margin-top:8px">Single self-contained file — publish anywhere (Netlify Drop, GitHub Pages, your hosting).</div>`;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// Video tools
+const vdOp = document.getElementById('vd-op');
+function toggleVdOp() {
+  const op = vdOp.value;
+  document.getElementById('vd-thumb-opts').style.display = op === 'thumb' ? 'block' : 'none';
+  document.getElementById('vd-resize-opts').style.display = op === 'resize' ? 'block' : 'none';
+  document.getElementById('vd-compress-opts').style.display = op === 'compress' ? 'block' : 'none';
+  document.getElementById('vd-validate-opts').style.display = op === 'validate' ? 'block' : 'none';
+}
+vdOp.addEventListener('change', toggleVdOp);
+toggleVdOp();
+document.getElementById('vd-file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  document.getElementById('vd-info').textContent = f ? `${f.name} — ${(f.size/1048576).toFixed(1)} MB` : '';
+});
+document.getElementById('vd-go').addEventListener('click', async () => {
+  const err = document.getElementById('vd-err');
+  err.textContent = '';
+  const file = document.getElementById('vd-file').files[0];
+  if (!file) { err.textContent = 'Choose a video first.'; return; }
+  const op = vdOp.value;
+  const fd = new FormData();
+  fd.append('file', file);
+  if (op === 'thumb') fd.append('time_sec', document.getElementById('vd-time').value);
+  if (op === 'resize') {
+    fd.append('width', document.getElementById('vd-w').value);
+    fd.append('height', document.getElementById('vd-h').value);
+    fd.append('mode', document.getElementById('vd-mode').value);
+  }
+  if (op === 'compress') {
+    fd.append('crf', document.getElementById('vd-crf').value);
+    fd.append('max_width', document.getElementById('vd-maxw').value);
+  }
+  if (op === 'validate') fd.append('platform', document.getElementById('vd-platform').value);
+  try {
+    const res = await fetch(`/api/video/${op}`, { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      const d = await res.json();
+      if (op === 'info') {
+        document.getElementById('vd-result').innerHTML =
+          `<div>${d.width}×${d.height} · ${d.duration}s · ${d.fps}fps · ${d.codec}${d.has_audio ? ' · audio ✓' : ''}</div>`;
+      } else {
+        let html = `<div>${d.metadata.width}×${d.metadata.height} · ${d.metadata.duration}s · ${d.size_mb}MB</div>`;
+        d.checks.forEach(c => {
+          html += `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#0f1117;border:1px solid ${c.ok ? '#1f3d24' : '#3d1f24'}">
+            <b>${c.platform}</b> ${c.ok ? '<span class="badge pass">OK</span>' : '<span class="badge fail">ISSUES</span>'}
+            ${c.issues.length ? '<div class="hint">' + c.issues.join('<br>') + '</div>' : ''}</div>`;
+        });
+        document.getElementById('vd-result').innerHTML = html;
+      }
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const ext = ct.includes('image') ? 'jpg' : 'mp4';
+    document.getElementById('vd-result').innerHTML = ct.includes('image')
+      ? `<img src="${url}" style="max-width:100%;border-radius:8px"><br><a href="${url}" download="thumb.jpg" style="color:#4f6ef7;font-size:13px">Download</a>`
+      : `<video src="${url}" controls style="max-width:100%;border-radius:8px"></video><br><a href="${url}" download="video-${op}.mp4" style="color:#4f6ef7;font-size:13px">Download MP4 (${(blob.size/1048576).toFixed(1)} MB)</a>`;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 300); }
+});
+
+// Slideshow
+document.getElementById('sl-go').addEventListener('click', async () => {
+  const err = document.getElementById('sl-err');
+  err.textContent = '';
+  const files = document.getElementById('sl-files').files;
+  if (!files.length) { err.textContent = 'Select at least one image.'; return; }
+  const fd = new FormData();
+  [...files].forEach(f => fd.append('images', f));
+  fd.append('seconds_per_slide', document.getElementById('sl-sec').value);
+  fd.append('width', document.getElementById('sl-w').value);
+  fd.append('height', document.getElementById('sl-h').value);
+  fd.append('transition', document.getElementById('sl-trans').value);
+  try {
+    const res = await fetch('/api/video/slideshow', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    document.getElementById('sl-result').innerHTML =
+      `<video src="${url}" controls style="max-width:100%;border-radius:8px"></video><br>
+       <a href="${url}" download="slideshow.mp4" style="color:#4f6ef7;font-size:13px">Download slideshow.mp4 (${(blob.size/1048576).toFixed(1)} MB)</a>`;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 300); }
+});
+
+// Validator
+document.getElementById('v-copy-go').addEventListener('click', async () => {
+  const err = document.getElementById('v-err');
+  err.textContent = '';
+  const copy = document.getElementById('v-copy').value.trim();
+  if (!copy) { err.textContent = 'Paste some ad copy first.'; return; }
+  const fd = new FormData();
+  fd.append('copy', copy);
+  fd.append('platform', document.getElementById('v-platform').value);
+  try {
+    const res = await fetch('/api/validate/copy', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    const badgeCls = d.verdict === 'PASS' ? 'pass' : d.verdict === 'REVIEW' ? 'fail' : 'fail';
+    let html = `<div style="font-size:22px;font-weight:700">${d.score}/100 <span class="badge ${badgeCls}">${d.verdict}</span></div>`;
+    if (!d.flags.length) {
+      html += '<div class="hint" style="margin-top:8px">No policy flags detected.</div>';
+    } else {
+      d.flags.forEach(f => {
+        const sevColor = f.severity === 'prohibited' ? '#f87171' : f.severity === 'restricted' ? '#fbbf24' : '#60a5fa';
+        html += `<div style="margin-top:10px;padding:10px;background:#0f1117;border-radius:8px;border-left:3px solid ${sevColor}">
+          <b>${f.category}</b> <span style="font-size:11px;color:${sevColor}">${f.severity}</span><br>
+          <span class="hint">Matched: ${f.matched.join(', ')}</span><br>
+          <span style="font-size:12px;color:#aab0c0">${f.note}</span></div>`;
+      });
+    }
+    document.getElementById('v-copy-result').innerHTML = html;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+document.getElementById('v-spec-go').addEventListener('click', async () => {
+  const err = document.getElementById('v-err');
+  err.textContent = '';
+  const fd = new FormData();
+  fd.append('width', document.getElementById('v-w').value);
+  fd.append('height', document.getElementById('v-h').value);
+  fd.append('fmt', document.getElementById('v-fmt').value);
+  fd.append('size_kb', document.getElementById('v-size').value || 0);
+  fd.append('platform', document.getElementById('v-spec-platform').value);
+  try {
+    const res = await fetch('/api/validate/specs', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    let html = `<div class="hint">${d.width}×${d.height} ${d.format}</div>`;
+    d.checks.forEach(c => {
+      html += `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#0f1117;border:1px solid ${c.ok ? '#1f3d24' : '#3d1f24'}">
+        <b>${c.platform}</b> ${c.ok ? '<span class="badge pass">OK</span>' : '<span class="badge fail">ISSUES</span>'}
+        ${c.issues.length ? '<div class="hint">' + c.issues.join('<br>') + '</div>' : ''}</div>`;
+    });
+    document.getElementById('v-spec-result').innerHTML = html;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// Performance log
+async function loadPerf() {
+  const res = await fetch('/api/perf');
+  const d = await res.json();
+  const box = document.getElementById('pf-list');
+  if (!d.creatives.length) { box.innerHTML = '<p class="hint">No creatives logged yet.</p>'; return; }
+  let html = '<table style="width:100%;font-size:12px;border-collapse:collapse">' +
+    '<tr style="color:#6b7080;text-align:left"><th style="padding:4px">Name</th><th>Platform</th><th>CTR%</th><th>CPC</th><th>CPA</th><th>Spend</th><th></th></tr>';
+  d.creatives.forEach(c => {
+    html += `<tr style="border-top:1px solid #23262f">
+      <td style="padding:5px">${c.name}<div class="hint">${c.headline || ''}</div></td>
+      <td>${c.platform || '—'}</td><td>${c.ctr}</td><td>$${c.cpc}</td><td>$${c.cpa}</td><td>$${c.spend}</td>
+      <td><button class="pf-del" data-id="${c.id}" style="background:none;border:none;color:#f87171;cursor:pointer">✕</button></td></tr>`;
+  });
+  html += '</table>';
+  box.innerHTML = html;
+  box.querySelectorAll('.pf-del').forEach(b => b.onclick = async () => {
+    await fetch('/api/perf/' + b.dataset.id, { method: 'DELETE' });
+    loadPerf();
+  });
+}
+loadPerf();
+
+document.getElementById('pf-add').addEventListener('click', async () => {
+  const err = document.getElementById('pf-err');
+  err.textContent = '';
+  const name = document.getElementById('pf-name').value.trim();
+  if (!name) { err.textContent = 'Name is required.'; return; }
+  const fd = new FormData();
+  fd.append('name', name);
+  fd.append('platform', document.getElementById('pf-platform').value);
+  fd.append('headline', document.getElementById('pf-headline').value);
+  fd.append('spend', document.getElementById('pf-spend').value);
+  fd.append('impressions', document.getElementById('pf-imp').value);
+  fd.append('clicks', document.getElementById('pf-clicks').value);
+  fd.append('conversions', document.getElementById('pf-conv').value);
+  fd.append('notes', document.getElementById('pf-notes').value);
+  const img = document.getElementById('pf-img').files[0];
+  if (img) fd.append('image', img);
+  try {
+    const res = await fetch('/api/perf', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(await res.text());
+    document.getElementById('pf-name').value = '';
+    loadPerf();
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+document.getElementById('pf-check-go').addEventListener('click', async () => {
+  const err = document.getElementById('v-err');
+  const file = document.getElementById('pf-check').files[0];
+  if (!file) { document.getElementById('pf-check-result').innerHTML = '<div class="error">Choose an image.</div>'; return; }
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/perf/check-fatigue', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const d = await res.json();
+    let html = `<div class="${d.fatigue_risk ? 'badge fail' : 'badge pass'}" style="font-size:13px">${d.fatigue_risk ? 'FATIGUE RISK' : 'OK'}</div>
+      <div class="hint" style="margin-top:6px">${d.warning}</div>`;
+    if (d.matches.length) {
+      html += '<table style="width:100%;font-size:12px;margin-top:8px;border-collapse:collapse">' +
+        '<tr style="color:#6b7080;text-align:left"><th style="padding:4px">Creative</th><th>Spend</th><th>CTR%</th><th>Match%</th></tr>';
+      d.matches.forEach(m => {
+        html += `<tr style="border-top:1px solid #23262f">
+          <td style="padding:5px">${m.name}<div class="hint">${m.headline || ''}</div></td>
+          <td>$${m.spend}</td><td>${m.impressions ? (m.clicks*100/m.impressions).toFixed(2) : '—'}</td>
+          <td>${m.similarity}%</td></tr>`;
+      });
+      html += '</table>';
+    } else {
+      html += '<div class="hint" style="margin-top:8px">No logged creatives with spend/phash to compare against.</div>';
+    }
+    document.getElementById('pf-check-result').innerHTML = html;
+  } catch (e) { document.getElementById('pf-check-result').innerHTML = `<div class="error">${e.message.slice(0,200)}</div>`; }
+});
+
+// A/B testing
+async function loadABTests() {
+  const res = await fetch('/api/ab');
+  const d = await res.json();
+  const box = document.getElementById('ab-tests');
+  if (!d.tests.length) { box.innerHTML = '<p class="hint">No tests yet.</p>'; return; }
+  let html = '';
+  d.tests.forEach(t => {
+    html += `<div style="padding:10px;background:#0f1117;border-radius:8px;border:1px solid #23262f;margin-bottom:8px">
+      <b>${t.name}</b> <span class="hint">#${t.id}</span><br>
+      <code style="font-size:11px;color:#8fa4ff">${location.origin}${t.url}</code>
+      <button class="ab-res" data-id="${t.id}" style="margin-left:8px;background:#1a1d27;border:1px solid #2a2e3b;color:#aab0c0;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">Results</button>
+      <button class="ab-view" data-id="${t.id}" style="margin-left:4px;background:#1a1d27;border:1px solid #2a2e3b;color:#aab0c0;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">Preview</button>
+    </div>`;
+  });
+  box.innerHTML = html;
+  box.querySelectorAll('.ab-res').forEach(b => b.onclick = () => loadABResults(b.dataset.id));
+  box.querySelectorAll('.ab-view').forEach(b => b.onclick = () => {
+    window.open(`/api/ab/${b.dataset.id}`, '_blank');
+  });
+}
+async function loadABResults(id) {
+  const res = await fetch(`/api/ab/${id}/results`);
+  const d = await res.json();
+  let html = `<div style="margin-top:10px"><b>${d.test.name}</b> — <code style="font-size:11px;color:#8fa4ff">${location.origin}${d.test.url}</code></div>
+    <table style="width:100%;font-size:12px;margin-top:8px;border-collapse:collapse">
+    <tr style="color:#6b7080;text-align:left"><th style="padding:4px">Variant</th><th>Headline</th><th>Impr.</th><th>Conv.</th><th>Rate%</th></tr>`;
+  d.variants.forEach(v => {
+    const isLeader = d.significance && d.significance.leader === v.idx;
+    html += `<tr style="border-top:1px solid #23262f">
+      <td style="padding:5px">V${v.idx + 1}${isLeader ? ' 🏆' : ''}</td>
+      <td>${v.headline}<div class="hint">${v.subhead || ''}</div></td>
+      <td>${v.impressions}</td><td>${v.conversions}</td><td><b>${v.rate}%</b></td></tr>`;
+  });
+  html += '</table>';
+  if (d.significance) {
+    html += `<div class="hint" style="margin-top:8px">${d.significance.significant
+      ? `Statistically significant leader (z=${d.significance.z}) — consider scaling V${d.significance.leader + 1}`
+      : `Not enough data yet for significance (z=${d.significance.z}, need >1.96)`}</div>`;
+  } else {
+    html += '<div class="hint" style="margin-top:8px">Need ≥30 impressions per variant for significance testing.</div>';
+  }
+  document.getElementById('ab-results').innerHTML = html;
+}
+document.getElementById('ab-create').addEventListener('click', async () => {
+  const err = document.getElementById('ab-err');
+  err.textContent = '';
+  document.getElementById('ab-created').innerHTML = '';
+  const name = document.getElementById('ab-name').value.trim();
+  const heads = document.getElementById('ab-headlines').value;
+  const dest = document.getElementById('ab-dest').value.trim();
+  if (!name || !heads.trim() || !dest) { err.textContent = 'Name, headlines and destination URL are required.'; return; }
+  const fd = new FormData();
+  fd.append('name', name);
+  fd.append('headlines', heads);
+  fd.append('variant_subheads', document.getElementById('ab-subheads').value);
+  fd.append('subhead', document.getElementById('ab-sub').value);
+  fd.append('bullets', document.getElementById('ab-bullets').value);
+  fd.append('cta_text', document.getElementById('ab-cta').value);
+  fd.append('dest_url', dest);
+  fd.append('template', document.getElementById('ab-tpl').value);
+  fd.append('color1', document.getElementById('ab-c1').value);
+  fd.append('color2', document.getElementById('ab-c2').value);
+  fd.append('bg', document.getElementById('ab-bg').value);
+  fd.append('footer', document.getElementById('ab-footer').value);
+  try {
+    const res = await fetch('/api/ab/create', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const d = await res.json();
+    document.getElementById('ab-created').innerHTML =
+      `<div class="badge pass" style="font-size:13px">Test #${d.test_id} created — ${d.variants} variants</div>
+       <div style="margin-top:8px">Use this URL as your ad destination:<br>
+       <code style="font-size:12px;color:#8fa4ff;word-break:break-all">${location.origin}${d.url}</code></div>`;
+    loadABTests();
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+loadABTests();
+
+// Link shortener
+async function loadLinks() {
+  const res = await fetch('/api/links');
+  const d = await res.json();
+  const box = document.getElementById('ln-list');
+  if (!d.links.length) { box.innerHTML = ''; return; }
+  let html = '<table style="width:100%;font-size:12px;margin-top:10px;border-collapse:collapse">' +
+    '<tr style="color:#6b7080;text-align:left"><th style="padding:4px">Short</th><th>Clicks</th><th></th></tr>';
+  d.links.forEach(l => {
+    html += `<tr style="border-top:1px solid #23262f">
+      <td style="padding:5px"><code style="color:#8fa4ff">${location.origin}/go/${l.slug}</code></td>
+      <td>${l.clicks}</td>
+      <td><button class="ln-del" data-slug="${l.slug}" style="background:none;border:none;color:#f87171;cursor:pointer">✕</button></td></tr>`;
+  });
+  html += '</table>';
+  box.innerHTML = html;
+  box.querySelectorAll('.ln-del').forEach(b => b.onclick = async () => {
+    await fetch('/api/links/' + b.dataset.slug, { method: 'DELETE' });
+    loadLinks();
+  });
+}
+document.getElementById('ln-create').addEventListener('click', async () => {
+  const err = document.getElementById('ln-err');
+  err.textContent = '';
+  document.getElementById('ln-result').innerHTML = '';
+  const dest = document.getElementById('ln-dest').value.trim();
+  if (!dest) { err.textContent = 'Destination URL is required.'; return; }
+  const fd = new FormData();
+  fd.append('dest_url', dest);
+  fd.append('slug', document.getElementById('ln-slug').value.trim());
+  fd.append('title', document.getElementById('ln-title').value);
+  fd.append('description', document.getElementById('ln-desc').value);
+  fd.append('image_url', document.getElementById('ln-img').value);
+  fd.append('postback_url', document.getElementById('ln-postback').value);
+  try {
+    const res = await fetch('/api/links', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const d = await res.json();
+    document.getElementById('ln-result').innerHTML =
+      `<div class="badge pass" style="font-size:13px">Created</div><br>
+       <code style="font-size:12px;color:#8fa4ff;word-break:break-all">${location.origin}${d.url}</code>
+       <button class="ln-copy" style="margin-left:8px;background:#1a1d27;border:1px solid #2a2e3b;color:#aab0c0;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:11px">Copy</button>`;
+    document.querySelector('.ln-copy').onclick = () =>
+      navigator.clipboard.writeText(`${location.origin}${d.url}`);
+    loadLinks();
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+loadLinks();
+
+// Page sanitizer
+document.getElementById('s-go').addEventListener('click', async () => {
+  const err = document.getElementById('s-err');
+  err.textContent = '';
+  document.getElementById('s-stats').textContent = '';
+  const file = document.getElementById('s-file').files[0];
+  if (!file) { err.textContent = 'Choose an .html file.'; return; }
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/sanitize', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const orig = parseInt(res.headers.get('X-Original-Size') || '0');
+    const clean = parseInt(res.headers.get('X-Clean-Size') || '0');
+    const saved = orig ? Math.round((1 - clean / orig) * 100) : 0;
+    document.getElementById('s-stats').textContent =
+      `Original: ${(orig/1024).toFixed(0)} KB → Clean: ${(clean/1024).toFixed(0)} KB (${saved}% smaller)`;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    document.getElementById('s-result').innerHTML =
+      `<a href="${url}" download="clean-page.html" style="color:#4f6ef7;font-size:14px">⬇ Download clean-page.html</a>
+       <iframe src="${url}" style="width:100%;height:300px;border:1px solid #2a2e3b;border-radius:8px;margin-top:10px;background:#fff"></iframe>`;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// Ad account warm-up tracker
+async function loadAccounts() {
+  const res = await fetch('/api/accounts');
+  const d = await res.json();
+  const box = document.getElementById('ac-list');
+  if (!d.accounts.length) { box.innerHTML = '<p class="hint" style="margin-top:10px">No accounts tracked.</p>'; return; }
+  let html = '';
+  d.accounts.forEach(a => {
+    html += `<div style="margin-top:12px;padding:12px;background:#0f1117;border-radius:8px;border:1px solid #23262f">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>${a.name}</b>
+        <span class="badge ${a.age_days >= 14 ? 'pass' : 'fail'}" style="font-size:11px">${a.phase.phase} · ${a.age_days}d old</span>
+      </div>
+      <div class="hint">${a.platform} · cap $${a.daily_cap}/day · checklist ${a.steps_done}/${a.steps_total}</div>
+      <div class="hint" style="margin:4px 0">${a.phase.advice}</div>
+      <div style="margin-top:8px">` +
+      a.steps.map(s =>
+        `<label style="display:flex;gap:8px;font-size:12px;color:#aab0c0;padding:3px 0;cursor:pointer">
+          <input type="checkbox" class="ac-step" data-acc="${a.id}" data-step="${s.id}" ${s.done ? 'checked' : ''} style="width:auto">
+          <span style="${s.done ? 'text-decoration:line-through;color:#6b7080' : ''}">${s.step}</span>
+        </label>`).join('') +
+      `</div></div>`;
+  });
+  box.innerHTML = html;
+  box.querySelectorAll('.ac-step').forEach(cb => cb.onchange = async () => {
+    const fd = new FormData();
+    fd.append('done', cb.checked);
+    await fetch(`/api/accounts/${cb.dataset.acc}/step/${cb.dataset.step}`, { method: 'POST', body: fd });
+    loadAccounts();
+  });
+}
+document.getElementById('ac-add').addEventListener('click', async () => {
+  const err = document.getElementById('ac-err');
+  err.textContent = '';
+  const name = document.getElementById('ac-name').value.trim();
+  const date = document.getElementById('ac-date').value;
+  if (!name || !date) { err.textContent = 'Name and created date are required.'; return; }
+  const fd = new FormData();
+  fd.append('name', name);
+  fd.append('platform', document.getElementById('ac-platform').value);
+  fd.append('created_date', date);
+  fd.append('daily_cap', document.getElementById('ac-cap').value);
+  fd.append('pixel_installed', document.getElementById('ac-pixel').checked);
+  fd.append('business_verified', document.getElementById('ac-bm').checked);
+  fd.append('payment_added', document.getElementById('ac-pay').checked);
+  try {
+    const res = await fetch('/api/accounts', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    document.getElementById('ac-name').value = '';
+    loadAccounts();
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+loadAccounts();
+
+// Meta CAPI
+document.getElementById('capi-go').addEventListener('click', async () => {
+  const err = document.getElementById('capi-err');
+  err.textContent = '';
+  document.getElementById('capi-result').innerHTML = '';
+  const fd = new FormData();
+  fd.append('pixel_id', document.getElementById('capi-pixel').value.trim());
+  fd.append('access_token', document.getElementById('capi-token').value.trim());
+  fd.append('event_name', document.getElementById('capi-event').value);
+  fd.append('event_id', document.getElementById('capi-eid').value);
+  fd.append('event_source_url', document.getElementById('capi-url').value);
+  fd.append('email', document.getElementById('capi-email').value);
+  fd.append('custom_data', document.getElementById('capi-cd').value || '{}');
+  fd.append('test_event_code', document.getElementById('capi-test').value);
+  if (!fd.get('pixel_id') || !fd.get('access_token')) { err.textContent = 'Pixel ID and access token required.'; return; }
+  try {
+    const res = await fetch('/api/capi/event', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'failed');
+    document.getElementById('capi-result').innerHTML =
+      `<span class="badge pass">Sent</span> <span class="hint">${JSON.stringify(d.response).slice(0, 200)}</span>`;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 300); }
+});
+
+// Audit trail
+async function loadAudit() {
+  const res = await fetch('/api/audit?limit=100');
+  const d = await res.json();
+  const box = document.getElementById('au-list');
+  if (!d.entries.length) { box.innerHTML = '<p class="hint" style="margin-top:10px">No activity logged yet.</p>'; return; }
+  let html = '<table style="width:100%;font-size:11px;margin-top:8px;border-collapse:collapse;font-family:monospace">' +
+    '<tr style="color:#6b7080;text-align:left"><th style="padding:3px">Time</th><th>Method</th><th>Endpoint</th><th>Status</th><th>IP</th></tr>';
+  d.entries.forEach(e => {
+    const ok = e.status >= 200 && e.status < 400;
+    html += `<tr style="border-top:1px solid #1c1f2a">
+      <td style="padding:3px;color:#6b7080">${e.time}</td>
+      <td style="color:${e.method === 'DELETE' ? '#f87171' : '#8fa4ff'}">${e.method}</td>
+      <td>${e.path}</td>
+      <td style="color:${ok ? '#4ade80' : '#f87171'}">${e.status}</td>
+      <td style="color:#6b7080">${e.client}</td></tr>`;
+  });
+  html += '</table>';
+  box.innerHTML = html;
+}
+document.getElementById('au-refresh').onclick = loadAudit;
+document.getElementById('au-clear').onclick = async () => {
+  await fetch('/api/audit', { method: 'DELETE' });
+  loadAudit();
+};
+loadAudit();
+
+// Tech + policy page scan
+document.getElementById('t-go').addEventListener('click', async () => {
+  const err = document.getElementById('t-err');
+  err.textContent = '';
+  const url = document.getElementById('t-url').value.trim();
+  if (!url) { err.textContent = 'Enter a URL.'; return; }
+  const fd = new FormData();
+  fd.append('url', url);
+  fd.append('platform', document.getElementById('t-platform').value);
+  try {
+    const res = await fetch('/api/tech/analyze', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const d = await res.json();
+    const box = document.getElementById('t-result');
+    if (!d.reachable) {
+      box.innerHTML = `<div class="badge fail" style="font-size:14px">UNREACHABLE</div><div class="hint" style="margin-top:6px">${d.error} (${d.load_ms}ms)</div>`;
+      return;
+    }
+    const badgeCls = d.score >= 85 ? 'pass' : d.score >= 60 ? 'fail' : 'fail';
+    let html = `<div style="font-size:20px;font-weight:700">${d.score}/100 <span class="badge ${badgeCls}">${d.verdict}</span></div>
+      <div class="hint">${d.final_url} · ${d.load_ms}ms · ${d.redirects} redirect(s) · HTTP ${d.status}</div>`;
+    d.checks.forEach(c => {
+      const col = c.ok ? '#1f3d24' : c.severity === 'high' ? '#3d1f24' : '#3d301f';
+      html += `<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#0f1117;border-left:3px solid ${col};font-size:12px">
+        <b>${c.ok ? '✓' : '✗'} ${c.name}</b> <span class="hint">${c.detail}</span></div>`;
+    });
+    if (d.policy) {
+      html += `<div style="margin-top:12px;padding:10px;background:#0f1117;border-radius:8px;border:1px solid #2a2e3b">
+        <b>Policy cross-check (${document.getElementById('t-platform').selectedOptions[0].text})</b>
+        <span class="badge ${d.policy.verdict === 'PASS' ? 'pass' : 'fail'}" style="margin-left:8px">${d.policy.verdict} ${d.policy.score}/100</span>`;
+      if (d.policy.flags.length) {
+        d.policy.flags.forEach(f => {
+          html += `<div class="hint" style="margin-top:6px"><b>${f.category}</b> — matched: ${f.matched.join(', ')}</div>`;
+        });
+      } else {
+        html += '<div class="hint" style="margin-top:6px">No policy flags in page content.</div>';
+      }
+      html += '</div>';
+    }
+    box.innerHTML = html;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// Facebook link verification
+document.getElementById('fb-go').addEventListener('click', async () => {
+  const err = document.getElementById('fb-err');
+  err.textContent = '';
+  const url = document.getElementById('fb-url').value.trim();
+  if (!url) { err.textContent = 'Enter a destination URL.'; return; }
+  const fd = new FormData();
+  fd.append('url', url);
+  fd.append('ad_copy', document.getElementById('fb-copy').value);
+  fd.append('ad_headline', '');
+  try {
+    const res = await fetch('/api/fb/verify', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const d = await res.json();
+    const box = document.getElementById('fb-result');
+    if (!d.reachable) {
+      box.innerHTML = `<div class="badge fail" style="font-size:14px">FAIL — page unreachable</div>
+        <div class="hint" style="margin-top:6px">Meta reviewers must be able to load this URL.</div>`;
+      return;
+    }
+    const badgeCls = d.verdict === 'READY' ? 'pass' : 'fail';
+    const areas = {};
+    d.checks.forEach(c => { (areas[c.area] = areas[c.area] || []).push(c); });
+    let html = `<div style="font-size:20px;font-weight:700">${d.score}/100 <span class="badge ${badgeCls}">${d.verdict}</span></div>
+      <div class="hint">${d.summary.passed}/${d.checks.length} checks passed · ${d.summary.critical} critical issue(s) · ${d.final_url}</div>`;
+    Object.entries(areas).forEach(([area, items]) => {
+      html += `<div style="margin-top:12px"><b style="font-size:13px;color:#cdd2e0">${area}</b>`;
+      items.forEach(c => {
+        const col = c.ok ? '#1f3d24' : '#3d1f24';
+        html += `<div style="margin-top:4px;padding:6px 10px;border-radius:6px;background:#0f1117;border-left:3px solid ${col};font-size:12px">
+          <b>${c.ok ? '✓' : '✗'} ${c.name}</b> <span class="hint">${c.detail}${c.policy ? ' · ' + c.policy : ''}</span></div>`;
+      });
+      html += '</div>';
+    });
+    box.innerHTML = html;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// Launch checklist — connects pre-live → live → post-live tools
+const LAUNCH_STAGES = [
+  { stage: 'INFRASTRUCTURE', items: [
+    { id: 'domain', label: 'Clean domain registered (not flagged, not a shortener)', manual: true,
+      hint: 'Use a real domain you control — avoid bit.ly-type shorteners and freshly-registered lookalikes'},
+    { id: 'ssl', label: 'Domain has valid SSL (HTTPS everywhere)', manual: true,
+      hint: 'Check with the Tech Scan — HTTPS + no cert errors'},
+    { id: 'hosting', label: 'Landing page hosted on stable hosting (not free subdomain if avoidable)', manual: true,
+      hint: 'netlify.app/vercel.app subdomains work but a real domain converts better'},
+    { id: 'access', label: 'Ad account accessed from consistent IP/browser (same proxy or none)', manual: true,
+      hint: 'Frequent IP/country jumps trigger security checks — pick one access method and stick to it'},
+    { id: 'bm', label: 'Business Manager verified with matching business details', manual: true,
+      hint: 'BM name, domain and ad account details should all agree'},
+    { id: 'pixeltest', label: 'Pixel/CAPI tested with Meta Test Events (real event received)', manual: true,
+      hint: 'Use the CAPI card test_event_code field — confirm events arrive in Events Manager'},
+    { id: 'backup', label: 'Backup admin access on BM/ad account (not single point of failure)', manual: true},
+  ]},
+  { stage: 'PRE-LIVE', items: [
+    { id: 'account', label: 'Ad account warmed & tracked', tab: 'perf', auto: async () => {
+        const d = await (await fetch('/api/accounts')).json();
+        const ready = d.accounts.find(a => a.age_days >= 7 || a.steps_done >= 4);
+        return ready ? `✓ ${ready.name} — ${ready.phase.phase}` : 'No warmed account — add one in Performance tab';
+      }},
+    { id: 'creatives', label: 'Creatives generated (batch/posters/video)', tab: 'batch', auto: async () => {
+        return 'Manual — generate in Batch/Poster/Video tabs';
+      }, manual: true},
+    { id: 'copycheck', label: 'Ad copy passed policy validation', tab: 'validator', manual: true},
+    { id: 'lander', label: 'Landing page built with trust elements', tab: 'lander', manual: true},
+    { id: 'destcheck', label: 'Destination URL verified (FB Verify / Tech Scan)', tab: 'validator', manual: true},
+    { id: 'abtest', label: 'A/B test live (optional but recommended)', tab: 'ab', auto: async () => {
+        const d = await (await fetch('/api/ab')).json();
+        return d.tests.length ? `✓ ${d.tests.length} test(s) live` : 'No tests yet — create in A/B Test tab';
+      }},
+    { id: 'tracking', label: 'Tracking wired (short link postback or CAPI)', tab: 'ab', auto: async () => {
+        const d = await (await fetch('/api/links')).json();
+        const withPb = d.links.filter(l => l.postback_url);
+        return withPb.length ? `✓ ${withPb.length} link(s) with postbacks` : 'No postback links — add in A/B Test tab';
+      }},
+  ]},
+  { stage: 'LIVE', items: [
+    { id: 'budget', label: 'Budget capped per warm-up phase ($10–20/day)', manual: true},
+    { id: 'pixel', label: 'Pixel/CAPI firing real events', manual: true},
+  ]},
+  { stage: 'POST-LIVE', items: [
+    { id: 'perf', label: 'Log spend & results per creative', tab: 'perf', auto: async () => {
+        const d = await (await fetch('/api/perf')).json();
+        return d.creatives.length ? `✓ ${d.creatives.length} creative(s) logged` : 'Nothing logged yet';
+      }},
+    { id: 'fatigue', label: 'Fatigue-check new creatives before rotating', tab: 'perf', manual: true},
+    { id: 'audit', label: 'Review audit trail for anomalies', tab: 'perf', manual: true},
+  ]},
+];
+
+async function loadLaunch() {
+  const box = document.getElementById('launch-steps');
+  const saved = JSON.parse(localStorage.getItem('launchChecks') || '{}');
+  let html = '', done = 0, total = 0;
+  for (const stage of LAUNCH_STAGES) {
+    html += `<div style="margin:18px 0 6px;font-size:12px;font-weight:700;color:#8fa4ff;letter-spacing:1px">${stage.stage}</div>`;
+    for (const item of stage.items) {
+      total++;
+      let status = '', isDone = false;
+      if (item.auto) {
+        try { status = await item.auto(); isDone = status.startsWith('✓'); }
+        catch(e) { status = '—'; }
+      }
+      const manualKey = 'lc_' + item.id;
+      const manualDone = item.manual ? !!saved[manualKey] : false;
+      isDone = isDone || manualDone;
+      if (isDone) done++;
+      const tabBtn = item.tab ? ` <a href="#" class="lc-goto" data-tab="${item.tab}" style="color:#8fa4ff;font-size:11px">open →</a>` : '';
+      html += `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:#0f1117;border:1px solid #1c1f2a;margin-bottom:6px;cursor:${item.manual ? 'pointer' : 'default'}">
+        <input type="checkbox" class="lc-check" data-id="${item.id}" data-manual="${item.manual ? 1 : 0}" ${isDone ? 'checked' : ''} ${item.manual ? '' : 'disabled'} style="width:auto;margin-top:2px">
+        <span style="flex:1;font-size:13px;${isDone ? 'color:#6b7080' : 'color:#cdd2e0'}">
+          <b>${item.label}</b>${item.manual ? '' : `<div class="hint" style="margin-top:2px">${status}</div>`}${item.manual ? `<div class="hint" style="margin-top:2px">${item.hint || status || 'Confirm manually'}</div>` : ''}
+        </span>${tabBtn}</label>`;
+    }
+  }
+  box.innerHTML = html;
+  const pct = Math.round(done / total * 100);
+  document.getElementById('launch-progress').innerHTML =
+    `<div style="background:#1c1f2a;border-radius:8px;height:10px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${pct === 100 ? '#4ade80' : '#4f6ef7'};transition:width .3s"></div></div>
+     <div class="hint" style="margin-top:6px">${done}/${total} complete — ${pct}%</div>`;
+  box.querySelectorAll('.lc-check').forEach(cb => cb.onchange = () => {
+    saved['lc_' + cb.dataset.id] = cb.checked;
+    localStorage.setItem('launchChecks', JSON.stringify(saved));
+    loadLaunch();
+  });
+  box.querySelectorAll('.lc-goto').forEach(a => a.onclick = e => {
+    e.preventDefault();
+    document.querySelector(`nav button[data-tab="${a.dataset.tab}"]`).click();
+  });
+}
+loadLaunch();
+
+// Brand kit (localStorage) — snapshots color fields per tab
+document.getElementById('brand-save').addEventListener('click', () => {
+  const kit = {};
+  [['p', ['p-grad','p-c1','p-c2','p-tc']],
+   ['t', ['t-c1','t-c2','t-tc']],
+   ['b', ['b-grad','b-c1','b-c2','b-tc']]].forEach(([tab, ids]) => {
+    kit[tab] = {};
+    ids.forEach(id => kit[tab][id] = document.getElementById(id).value);
+  });
+  localStorage.setItem('brandKit', JSON.stringify(kit));
+  document.getElementById('brand-status').textContent = 'Saved ✓';
+  setTimeout(() => document.getElementById('brand-status').textContent = '', 2000);
+});
+document.getElementById('brand-apply').addEventListener('click', () => {
+  const raw = localStorage.getItem('brandKit');
+  if (!raw) { document.getElementById('brand-status').textContent = 'No saved kit'; return; }
+  const kit = JSON.parse(raw);
+  Object.entries(kit).forEach(([tab, fields]) => {
+    Object.entries(fields).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    });
+  });
+  document.getElementById('brand-status').textContent = 'Applied ✓';
+  setTimeout(() => document.getElementById('brand-status').textContent = '', 2000);
+});
+// Auto-apply saved kit on load if present
+(function autoApplyKit() {
+  const raw = localStorage.getItem('brandKit');
+  if (!raw) return;
+  const kit = JSON.parse(raw);
+  Object.values(kit).forEach(fields =>
+    Object.entries(fields).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    }));
+})();
+
+// Headline file upload → textarea
+document.getElementById('b-headlines-file').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  const lines = text.split(/\r?\n/).map(l => l.split(',')[0].trim()).filter(Boolean);
+  document.getElementById('b-titles').value = lines.slice(0, 20).join('\n');
+});
+
+// Color tools
+function addSwatches(container, colors) {
+  colors.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'swatch';
+    d.style.background = c;
+    d.title = c;
+    const s = document.createElement('span');
+    s.textContent = c;
+    d.appendChild(s);
+    d.addEventListener('click', () => navigator.clipboard.writeText(c));
+    container.appendChild(d);
+    // also to "all colors"
+    const a = d.cloneNode(true);
+    document.getElementById('c-all').prepend(a);
+  });
+}
+
+document.getElementById('c-palette-go').addEventListener('click', async () => {
+  const err = document.getElementById('c-err');
+  err.textContent = '';
+  const file = document.getElementById('c-file').files[0];
+  if (!file) { err.textContent = 'Choose an image.'; return; }
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('count', document.getElementById('c-count').value);
+  try {
+    const res = await fetch('/api/color/palette', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    const box = document.getElementById('c-palette');
+    box.innerHTML = `<div class="hint">${data.width}×${data.height}px</div>`;
+    const sw = document.createElement('div');
+    sw.className = 'swatches';
+    box.appendChild(sw);
+    addSwatches(sw, data.palette);
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+document.getElementById('c-harm-go').addEventListener('click', async () => {
+  const fd = new FormData();
+  fd.append('base', document.getElementById('c-base').value);
+  fd.append('scheme', document.getElementById('c-scheme').value);
+  try {
+    const res = await fetch('/api/color/harmony', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    const box = document.getElementById('c-harmony');
+    box.innerHTML = '';
+    const sw = document.createElement('div');
+    sw.className = 'swatches';
+    box.appendChild(sw);
+    addSwatches(sw, data.colors);
+  } catch (e) { document.getElementById('c-err').textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+document.getElementById('c-contrast-go').addEventListener('click', async () => {
+  const fd = new FormData();
+  fd.append('fg', document.getElementById('c-fg').value);
+  fd.append('bg', document.getElementById('c-bg').value);
+  try {
+    const res = await fetch('/api/color/contrast', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    const cls = data.wcag_normal === 'FAIL' ? 'fail' : 'pass';
+    document.getElementById('c-contrast').innerHTML =
+      `<div style="padding:14px;border-radius:8px;background:${document.getElementById('c-bg').value};color:${document.getElementById('c-fg').value};font-size:18px;font-weight:600">Sample text Aa 123</div>
+       <div>Ratio: <b>${data.ratio}:1</b></div>
+       <span class="badge ${cls}">WCAG AA/AAA: ${data.wcag_normal}</span>
+       <span class="badge ${data.wcag_large === 'PASS' ? 'pass' : 'fail'}">Large text: ${data.wcag_large}</span>`;
+  } catch (e) { document.getElementById('c-err').textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+</script>
+</body>
+</html>
