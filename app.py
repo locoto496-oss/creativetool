@@ -2187,6 +2187,189 @@ async def fb_verify(
     }
 
 
+# ---------------- Funnel Consistency Checker ----------------
+# Deep ad <-> page match: verifies the ad's headline, message, CTA,
+# offer and claims are actually present on the destination page.
+
+_FUNNEL_STOP = set("""the and for are was were with this that have has had
+from your you our their they them will would can could about into over
+under more most some such only also very just like get got make made
+page site click here now new all any each other than then them these
+those its it's""".split())
+
+
+def _content_words(text: str) -> set:
+    return {w for w in re.findall(r"[a-z]{4,}", text.lower())
+            if w not in _FUNNEL_STOP}
+
+
+def _strip_tags(fragment: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", fragment)).strip()
+
+
+def _page_elements(html: str) -> dict:
+    """Pull structured elements out of page HTML for matching."""
+    title_m = re.search(r"<title[^>]*>([^<]+)</title>", html, re.I)
+    headings = [_strip_tags(m) for m in
+                re.findall(r"<h[12][^>]*>(.*?)</h[12]>", html, re.I | re.S)][:8]
+    # CTA-ish elements: links/buttons with short text
+    ctas = []
+    for m in re.findall(r"<(?:a|button)[^>]*>(.*?)</(?:a|button)>", html, re.I | re.S):
+        t = _strip_tags(m)
+        if 2 < len(t) < 60:
+            ctas.append(t)
+    meta_m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)', html, re.I)
+    return {
+        "title": title_m.group(1).strip() if title_m else "",
+        "meta_desc": meta_m.group(1).strip() if meta_m else "",
+        "headings": [h for h in headings if h],
+        "ctas": ctas[:20],
+    }
+
+
+def _word_hits(terms: set, haystack: str) -> tuple:
+    """Return (matched, missing) content words, substring-tolerant."""
+    hay = haystack.lower()
+    matched, missing = [], []
+    for w in sorted(terms):
+        if w in hay:
+            matched.append(w)
+        else:
+            missing.append(w)
+    return matched, missing
+
+
+@app.post("/api/funnel/check")
+async def funnel_check(
+    url: str = Form(...),
+    headline: str = Form(""),
+    primary_text: str = Form(""),
+    description: str = Form(""),
+    cta_text: str = Form(""),
+    offer: str = Form(""),
+):
+    """Verify ad -> page consistency: every promise in the ad should be
+    findable on the landing page. This is what reviewers check."""
+    url = url.strip()
+    if not url:
+        raise HTTPException(400, "URL is required")
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+
+    page = _fetch_page(url)
+    if not page["ok"]:
+        return {"url": url, "reachable": False, "error": page["error"],
+                "score": 0, "verdict": "FAIL", "checks": []}
+
+    html = page["html"]
+    visible = _visible_text(html)
+    els = _page_elements(html)
+    page_all = " ".join([els["title"], els["meta_desc"], visible,
+                         " ".join(els["headings"]), " ".join(els["ctas"])])
+    headings_text = " ".join(els["headings"]) + " " + els["title"]
+    cta_text_all = " ".join(els["ctas"])
+
+    checks = []
+
+    def check(name, ok, detail, weight=1):
+        checks.append({"name": name, "ok": bool(ok), "detail": detail,
+                       "weight": weight})
+
+    ad_all = " ".join(x for x in [headline, primary_text, description] if x)
+    ad_words = _content_words(ad_all)
+    page_words = _content_words(visible)
+
+    # 1. Headline -> H1/title match (strongest single signal)
+    if headline.strip():
+        h_words = _content_words(headline)
+        if h_words:
+            m, miss = _word_hits(h_words, headings_text or visible[:3000])
+            ratio = len(m) / len(h_words)
+            check("Headline matches page heading",
+                  ratio >= 0.5,
+                  f"{len(m)}/{len(h_words)} headline keywords on page "
+                  f"({', '.join(miss[:5]) + ' missing' if miss else 'all present'})",
+                  weight=3)
+
+    # 2. Overall message match
+    if ad_words:
+        m, miss = _word_hits(ad_words, page_all)
+        ratio = len(m) / len(ad_words)
+        check("Ad message appears on page",
+              ratio >= 0.25,
+              f"{int(ratio*100)}% of ad keywords found on page"
+              + (f" — missing: {', '.join(miss[:6])}" if miss else ""),
+              weight=3)
+
+    # 3. Offer / product terms
+    if offer.strip():
+        o_words = _content_words(offer)
+        m, miss = _word_hits(o_words, page_all)
+        ok = len(m) == len(o_words) or (o_words and len(m) / len(o_words) >= 0.6)
+        check("Offer/product named on page", ok,
+              "Offer terms found" if ok else
+              f"Page never mentions: {', '.join(miss[:6])} — ad promises something the page doesn't deliver",
+              weight=3)
+
+    # 4. CTA match
+    if cta_text.strip():
+        c_words = _content_words(cta_text)
+        if c_words:
+            m, miss = _word_hits(c_words, cta_text_all or page_all)
+            ratio = len(m) / len(c_words)
+            check("CTA appears on page",
+                  ratio >= 0.5 or cta_text_all == "",
+                  (f"Page CTA text: '{cta_text_all[:80]}'" if cta_text_all else "No buttons/links found")
+                  + ("" if ratio >= 0.5 else f" — ad CTA '{cta_text.strip()}' not found"),
+                  weight=2)
+
+    # 5. Concrete claims consistency (numbers, %, prices, 'free')
+    claims = re.findall(r"\d+%|\$\d[\d,.]*|\bfree\b|\bguarantee[ds]?\b|"
+                        r"\b\d+\s*(?:days?|hours?|minutes?)\b", ad_all, re.I)
+    if claims:
+        found = [c for c in set(x.lower() for x in claims)
+                 if c in page_all.lower()]
+        missing = [c for c in set(x.lower() for x in claims) if c not in page_all.lower()]
+        # 'free'/'guarantee' need semantic match — check word variants
+        still_missing = []
+        for c in missing:
+            stem = c.rstrip('s')
+            if stem in page_all.lower():
+                found.append(c)
+            else:
+                still_missing.append(c)
+        check("Claims (price/%, free, guarantee) on page",
+              not still_missing,
+              "All claims reflected" if not still_missing else
+              f"Ad claims not found on page: {', '.join(still_missing[:6])}",
+              weight=2)
+
+    # 6. Page has a clear primary CTA at all
+    check("Page has call-to-action elements",
+          len(els["ctas"]) >= 1,
+          f"{len(els['ctas'])} link/button texts found"
+          + ("" if els["ctas"] else " — no CTA detected, conversion path unclear"),
+          weight=1)
+
+    # Score: weighted pass ratio
+    total_w = sum(c["weight"] for c in checks) or 1
+    got_w = sum(c["weight"] for c in checks if c["ok"])
+    score = int(100 * got_w / total_w)
+    fails = [c for c in checks if not c["ok"]]
+    critical = [c for c in fails if c["weight"] >= 3]
+    verdict = "ALIGNED" if score >= 85 and not critical else \
+              "PARTIAL MATCH" if score >= 55 else "MISMATCH"
+
+    return {
+        "url": url, "final_url": page["final_url"], "reachable": True,
+        "score": score, "verdict": verdict,
+        "page_title": els["title"], "page_headings": els["headings"][:5],
+        "checks": checks,
+        "summary": {"passed": len(checks) - len(fails), "failed": len(fails),
+                    "critical": len(critical)},
+    }
+
+
 # ---------------- A/B Testing for Landers ----------------
 
 def _ensure_ab_tables(conn):

@@ -341,6 +341,23 @@
       <div class="result" id="fb-result"></div>
       <div class="error" id="fb-err"></div>
     </div>
+    <div class="card">
+      <h2>Funnel Consistency Check</h2>
+      <label>Landing page URL *</label>
+      <input type="text" id="fu-url" placeholder="https://yoursite.com/offer">
+      <label>Ad headline</label>
+      <input type="text" id="fu-headline" placeholder="The exact headline in your ad">
+      <label>Ad primary text</label>
+      <textarea id="fu-primary" rows="2" placeholder="The body text of your ad"></textarea>
+      <div class="row">
+        <div><label>Ad CTA button text</label><input type="text" id="fu-cta" placeholder="Learn More"></div>
+        <div><label>Offer / product name</label><input type="text" id="fu-offer" placeholder="e.g. ProVPN annual plan"></div>
+      </div>
+      <button class="action" id="fu-go">Check Ad↔Page Match</button>
+      <div class="hint">Verifies the ad's headline, message, CTA, offer and claims (price/%, free, guarantee) actually appear on the page — the same consistency reviewers check. Fix mismatches before spending.</div>
+      <div class="result" id="fu-result"></div>
+      <div class="error" id="fu-err"></div>
+    </div>
   </div>
   <div class="error" id="v-err"></div>
 </section>
@@ -1646,6 +1663,44 @@ document.getElementById('fb-go').addEventListener('click', async () => {
           <b>${c.ok ? '✓' : '✗'} ${c.name}</b> <span class="hint">${c.detail}${c.policy ? ' · ' + c.policy : ''}</span></div>`;
       });
       html += '</div>';
+    });
+    box.innerHTML = html;
+  } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
+});
+
+// Funnel consistency check
+document.getElementById('fu-go').addEventListener('click', async () => {
+  const err = document.getElementById('fu-err');
+  err.textContent = '';
+  const url = document.getElementById('fu-url').value.trim();
+  if (!url) { err.textContent = 'Enter a landing page URL.'; return; }
+  const fd = new FormData();
+  fd.append('url', url);
+  fd.append('headline', document.getElementById('fu-headline').value);
+  fd.append('primary_text', document.getElementById('fu-primary').value);
+  fd.append('cta_text', document.getElementById('fu-cta').value);
+  fd.append('offer', document.getElementById('fu-offer').value);
+  try {
+    const res = await fetch('/api/funnel/check', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || 'failed');
+    const d = await res.json();
+    const box = document.getElementById('fu-result');
+    if (!d.reachable) {
+      box.innerHTML = `<div class="badge fail" style="font-size:14px">FAIL — page unreachable</div>
+        <div class="hint" style="margin-top:6px">${d.error || ''}</div>`;
+      return;
+    }
+    const badgeCls = d.verdict === 'ALIGNED' ? 'pass' : 'fail';
+    let html = `<div style="font-size:20px;font-weight:700">${d.score}/100 <span class="badge ${badgeCls}">${d.verdict}</span></div>
+      <div class="hint">${d.summary.passed}/${d.checks.length} checks passed · ${d.summary.critical} critical mismatch(es)</div>
+      <div class="hint" style="margin-top:4px">Page title: <b>${d.page_title || '(none)'}</b></div>`;
+    if (d.page_headings && d.page_headings.length) {
+      html += `<div class="hint">Page headings: ${d.page_headings.map(h => '"' + h.slice(0, 60) + '"').join(' · ')}</div>`;
+    }
+    d.checks.forEach(c => {
+      const col = c.ok ? '#1f3d24' : c.weight >= 3 ? '#3d1f24' : '#3d301f';
+      html += `<div style="margin-top:6px;padding:6px 10px;border-radius:6px;background:#0f1117;border-left:3px solid ${col};font-size:12px">
+        <b>${c.ok ? '✓' : '✗'} ${c.name}</b> <span class="hint">${c.detail}</span></div>`;
     });
     box.innerHTML = html;
   } catch (e) { err.textContent = 'Error: ' + e.message.slice(0, 200); }
